@@ -34,8 +34,69 @@
             android:exported="false" />
 
         <receiver
-            android:name=".widget.FamigliABWidgetReceiver"
-            android:exported="true">
+            android:name=".widget.BudgetingWidgetReceiver"
+            android:exported="true"
+            android:label="@string/budgeting">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/famigliab_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PoopTrackerWidgetReceiver"
+            android:exported="true"
+            android:label="@string/poop_tracker">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/famigliab_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MedicationsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/medications">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/famigliab_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.PasswordsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/passwords">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/famigliab_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MiscellaneousWidgetReceiver"
+            android:exported="true"
+            android:label="@string/miscellaneous">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/famigliab_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.SettingsWidgetReceiver"
+            android:exported="true"
+            android:label="@string/settings">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
