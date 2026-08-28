@@ -28,7 +28,7 @@ data class Payment(
         fun fromCsvRow(row: List<String>): Payment? {
             val regex1 = Regex("""^\d{4}-\d{2}-\d{2}$""")
             val regex2 = Regex("""^\d{2}/\d{2}/\d{2}$""")
-            val dateFormat = if ((row.size > 6) && regex1.matches(row[1]))
+            val dateFormat = if ((row.size >= 6) && regex1.matches(row[1]))
                 SimpleDateFormat("yyyy-MM-dd", Locale.US)
             else if (row.size == 5 && regex2.matches(row[0]))
                 SimpleDateFormat("dd/MM/yy", Locale.US)
