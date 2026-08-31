@@ -3,6 +3,7 @@ package com.fabiobassi.famigliab.ui.features.budgeting.cards
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -51,6 +52,7 @@ fun LastPaymentsCard(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -67,6 +69,21 @@ fun LastPaymentsCard(
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
+
+                if (showAllPayments) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    TextButton(
+                        onClick = onShowAllPaymentsClick,
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        Text(
+                            text = stringResource(R.string.show_less),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
             }
 
             if (payments.isNotEmpty()) {

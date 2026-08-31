@@ -22,6 +22,7 @@ extensions.configure<ApplicationExtension> { //old "android{...}"
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
