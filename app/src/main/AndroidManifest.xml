@@ -30,10 +30,6 @@
         </activity>
 
         <receiver
-            android:name=".notifications.MedicationNotificationReceiver"
-            android:exported="false" />
-
-        <receiver
             android:name=".widget.BudgetingWidgetReceiver"
             android:exported="true"
             android:label="@string/budgeting">
@@ -49,30 +45,6 @@
             android:name=".widget.PoopTrackerWidgetReceiver"
             android:exported="true"
             android:label="@string/poop_tracker">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/famigliab_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.MedicationsWidgetReceiver"
-            android:exported="true"
-            android:label="@string/medications">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/famigliab_widget_info" />
-        </receiver>
-
-        <receiver
-            android:name=".widget.PasswordsWidgetReceiver"
-            android:exported="true"
-            android:label="@string/passwords">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

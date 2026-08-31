@@ -29,8 +29,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirlineSeatLegroomNormal
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.LocalHospital
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,9 +56,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.createGraph
 import com.fabiobassi.famigliab.ui.features.budgeting.BudgetingScreen
-import com.fabiobassi.famigliab.ui.features.medications.MedicationsScreen
 import com.fabiobassi.famigliab.ui.features.miscellaneus.MiscellaneousScreenContainer
-import com.fabiobassi.famigliab.ui.features.passwords.PasswordsScreen
 import com.fabiobassi.famigliab.ui.features.poop_tracker.PoopTrackerScreenContainer
 import com.fabiobassi.famigliab.ui.features.settings.SettingsScreen
 import com.fabiobassi.famigliab.ui.theme.FamigliABTheme
@@ -92,8 +88,6 @@ sealed class NavItem(val titleResId: Int, val icon: ImageVector, val route: Stri
     object Settings : NavItem(R.string.settings, Icons.Default.Settings, "settings")
     object Budgeting : NavItem(R.string.budgeting, Icons.Default.Analytics, "budgeting")
     object PoopTracker : NavItem(R.string.poop_tracker, Icons.Default.AirlineSeatLegroomNormal, "poop_tracker")
-    object Medications : NavItem(R.string.medications, Icons.Default.LocalHospital, "medications")
-    object Passwords : NavItem(R.string.passwords, Icons.Default.Lock, "passwords")
     object Miscellaneous : NavItem(R.string.miscellaneous, Icons.Default.Apps, "miscellaneous")
 }
 
@@ -103,8 +97,6 @@ fun MainScreen(initialPageRoute: String? = null) {
         NavItem.Settings,
         NavItem.Budgeting,
         NavItem.PoopTracker,
-        NavItem.Medications,
-        NavItem.Passwords,
         NavItem.Miscellaneous
     )
 
@@ -223,11 +215,6 @@ fun MainScreen(initialPageRoute: String? = null) {
                             NavItem.Settings -> SettingsScreen(screenPadding)
                             NavItem.Budgeting -> BudgetingScreen(screenPadding)
                             NavItem.PoopTracker -> PoopTrackerScreenContainer(screenPadding)
-                            NavItem.Medications -> MedicationsScreen(screenPadding)
-                            NavItem.Passwords -> PasswordsScreen(
-                                paddingValues = screenPadding,
-                                isVisible = pagerState.currentPage == page
-                            )
                             NavItem.Miscellaneous -> MiscellaneousScreenContainer(screenPadding)
                         }
                     }
