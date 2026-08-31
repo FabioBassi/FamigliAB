@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirlineSeatLegroomNormal
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +57,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.createGraph
 import com.fabiobassi.famigliab.ui.features.budgeting.BudgetingScreen
+import com.fabiobassi.famigliab.ui.features.dreams.DreamsScreen
 import com.fabiobassi.famigliab.ui.features.miscellaneus.MiscellaneousScreenContainer
 import com.fabiobassi.famigliab.ui.features.poop_tracker.PoopTrackerScreenContainer
 import com.fabiobassi.famigliab.ui.features.settings.SettingsScreen
@@ -88,6 +90,7 @@ sealed class NavItem(val titleResId: Int, val icon: ImageVector, val route: Stri
     object Settings : NavItem(R.string.settings, Icons.Default.Settings, "settings")
     object Budgeting : NavItem(R.string.budgeting, Icons.Default.Analytics, "budgeting")
     object PoopTracker : NavItem(R.string.poop_tracker, Icons.Default.AirlineSeatLegroomNormal, "poop_tracker")
+    object Dreams : NavItem(R.string.dreams, Icons.Default.Cloud, "dreams")
     object Miscellaneous : NavItem(R.string.miscellaneous, Icons.Default.Apps, "miscellaneous")
 }
 
@@ -97,6 +100,7 @@ fun MainScreen(initialPageRoute: String? = null) {
         NavItem.Settings,
         NavItem.Budgeting,
         NavItem.PoopTracker,
+        NavItem.Dreams,
         NavItem.Miscellaneous
     )
 
@@ -215,6 +219,7 @@ fun MainScreen(initialPageRoute: String? = null) {
                             NavItem.Settings -> SettingsScreen(screenPadding)
                             NavItem.Budgeting -> BudgetingScreen(screenPadding)
                             NavItem.PoopTracker -> PoopTrackerScreenContainer(screenPadding)
+                            NavItem.Dreams -> DreamsScreen(screenPadding)
                             NavItem.Miscellaneous -> MiscellaneousScreenContainer(screenPadding)
                         }
                     }

@@ -14,6 +14,12 @@
     <string name="delete">Elimina</string>
     <string name="add_field">Aggiungi campo</string>
     <string name="cumulative_poop_chart_title">Cacche accomulate</string>
+    <string name="dreams">Diario dei Sogni</string>
+    <string name="add_dream">Aggiungi Sogno</string>
+    <string name="edit_dream">Modifica Sogno</string>
+    <string name="dream_content">Descrizione del sogno</string>
+    <string name="no_dreams_day">Nessun sogno registrato per questo giorno.</string>
+    <string name="delete_dream_confirmation">Sei sicuro di voler eliminare questo sogno?</string>
     <string name="monthly_poop_chart_title">Cacche mensili</string>
     <string name="monthly_summary_table_title">Resoconto mensile</string>
     <string name="mean_monthly_summary_table_title">Cacche medie giornaliere</string>

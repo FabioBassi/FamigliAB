@@ -16,13 +16,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirlineSeatLegroomNormal
 import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -66,6 +69,7 @@ fun SettingsScreen(
     var showDeleteAllBudgetingDataDialog by remember { mutableStateOf(false) }
     var showImportPoopEntriesDialog by remember { mutableStateOf(false) }
     var showDeletePoopTrackerCsvDialog by remember { mutableStateOf(false) }
+    var showDeleteDreamsCsvDialog by remember { mutableStateOf(false) }
     var showShareAppDataDialog by remember { mutableStateOf(false) }
 
     val errorSavingFileText: String = stringResource(R.string.error_saving_file)
@@ -205,6 +209,18 @@ fun SettingsScreen(
         }
 
         item {
+            SettingsSection(title = "Dreams", icon = Icons.Default.Cloud) {
+                PreferenceItem(
+                    title = "Delete all dream data",
+                    titleColor = MaterialTheme.colorScheme.error,
+                    icon = Icons.Default.DeleteForever,
+                    iconColor = MaterialTheme.colorScheme.error,
+                    onClick = { showDeleteDreamsCsvDialog = true }
+                )
+            }
+        }
+
+        item {
             Spacer(modifier = Modifier.height(24.dp))
             Text(
                 text = "Version $versionName",
@@ -278,6 +294,39 @@ fun SettingsScreen(
                     e.printStackTrace()
                 }
             },
+        )
+    }
+
+    if (showDeleteDreamsCsvDialog) {
+        // We can reuse ConfirmDeletePoopTrackerDataDialog if we make it generic, 
+        // or just use a simple one here. For now, I'll just implement it inline.
+        AlertDialog(
+            onDismissRequest = { showDeleteDreamsCsvDialog = false },
+            title = { Text("Delete dream data?") },
+            text = { Text("Are you sure you want to delete all dream entries? This cannot be undone.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    try {
+                        val dreamsFile = File(context.getExternalFilesDir("FamigliAB/Dreams"), "dreams.csv")
+                        if (dreamsFile.exists()) {
+                            dreamsFile.delete()
+                            Toast.makeText(context, "Dream data deleted successfully!", Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "No dream data found.", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        Toast.makeText(context, "Error deleting dream data: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                    showDeleteDreamsCsvDialog = false
+                }) {
+                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDreamsCsvDialog = false }) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 

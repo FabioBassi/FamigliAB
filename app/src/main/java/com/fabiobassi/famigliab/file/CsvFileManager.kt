@@ -16,6 +16,7 @@ enum class CsvFileType(val path: String) {
     INCOMES("Incomes"),
     VOUCHERS("Vouchers"),
     POOP_ENTRIES("PoopTracker"),
+    DREAMS("Dreams"),
     CHR_USAGE("Miscellaneous")
 }
 
@@ -24,6 +25,7 @@ class CsvFileManager(private val context: Context) {
     fun getFileForMonth(type: CsvFileType, date: Date): File {
         val fileName = when (type) {
             CsvFileType.POOP_ENTRIES -> "poop_entries.csv"
+            CsvFileType.DREAMS -> "dreams.csv"
             CsvFileType.CHR_USAGE -> "chr_usage.csv"
             else -> {
                 val monthFormat = SimpleDateFormat("MMM_yy", Locale.US)
@@ -35,6 +37,7 @@ class CsvFileManager(private val context: Context) {
 
         val directoryPath = when (type) {
             CsvFileType.POOP_ENTRIES -> "FamigliAB/PoopTracker"
+            CsvFileType.DREAMS -> "FamigliAB/Dreams"
             CsvFileType.CHR_USAGE -> "FamigliAB/Miscellaneous"
             else -> "FamigliAB/Budgeting/${type.path}"
         }

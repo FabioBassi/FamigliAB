@@ -14,6 +14,12 @@
     <string name="delete">Delete</string>
     <string name="add_field">Add field</string>
     <string name="cumulative_poop_chart_title">Cumulative Poops</string>
+    <string name="dreams">Dream Diary</string>
+    <string name="add_dream">Add Dream</string>
+    <string name="edit_dream">Edit Dream</string>
+    <string name="dream_content">Dream Description</string>
+    <string name="no_dreams_day">No dreams recorded for this day.</string>
+    <string name="delete_dream_confirmation">Are you sure you want to delete this dream entry?</string>
     <string name="monthly_poop_chart_title">Monthly Poops</string>
     <string name="monthly_summary_table_title">Monthly Summary</string>
     <string name="mean_monthly_summary_table_title">Mean monthly poops</string>
