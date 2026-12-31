@@ -21,6 +21,20 @@ extensions.configure<ApplicationExtension> { //old "android{...}"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            // Sign with debug key so local release builds can be deployed directly from Android Studio
+            // and keep signature parity with :wear for Wearable Data Layer sync
+            signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

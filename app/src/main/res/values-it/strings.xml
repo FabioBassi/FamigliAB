@@ -87,7 +87,6 @@
         <item quantity="other">%1$d buoni (%2$.2f €)</item>
         <item quantity="many">%1$d buoni (%2$.2f €)</item>
     </plurals>
-    <string name="start_date">Data iniziale</string>
     <string name="select_time">Seleziona orario</string>
     <string name="log_poop">Registra cacca💩</string>
     <string name="daily_average_month">Media giornaliera per mese</string>
