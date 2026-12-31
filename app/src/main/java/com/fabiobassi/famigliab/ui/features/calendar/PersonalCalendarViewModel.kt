@@ -299,7 +299,8 @@ class PersonalCalendarViewModel(application: Application) : AndroidViewModel(app
         startDateTime: LocalDateTime,
         endDateTime: LocalDateTime,
         allDay: Boolean,
-        rrule: String? = null
+        rrule: String? = null,
+        reminderMinutes: List<Int> = emptyList()
     ) {
         viewModelScope.launch {
             GoogleCalendarBridge.insertUserCalendarEvent(
@@ -311,7 +312,8 @@ class PersonalCalendarViewModel(application: Application) : AndroidViewModel(app
                 startDateTime = startDateTime,
                 endDateTime = endDateTime,
                 allDay = allDay,
-                rrule = rrule
+                rrule = rrule,
+                reminderMinutes = reminderMinutes
             )
             reloadEventsAroundMonth(_displayedYearMonth.value, repository.storeState.value)
         }
@@ -327,7 +329,8 @@ class PersonalCalendarViewModel(application: Application) : AndroidViewModel(app
         startDateTime: LocalDateTime,
         endDateTime: LocalDateTime,
         allDay: Boolean,
-        rrule: String? = null
+        rrule: String? = null,
+        reminderMinutes: List<Int> = emptyList()
     ) {
         viewModelScope.launch {
             GoogleCalendarBridge.updateUserCalendarEvent(
@@ -341,7 +344,8 @@ class PersonalCalendarViewModel(application: Application) : AndroidViewModel(app
                 startDateTime = startDateTime,
                 endDateTime = endDateTime,
                 allDay = allDay,
-                rrule = rrule
+                rrule = rrule,
+                reminderMinutes = reminderMinutes
             )
             reloadEventsAroundMonth(_displayedYearMonth.value, repository.storeState.value)
         }
@@ -383,6 +387,9 @@ fun buildMonthGridSnapshots(
     val overnightByEndDate = store.assignedShifts
         .filter { it.spansPastMidnightIntoNextDay }
         .groupBy { it.endDate }
+    val overnightByStartDateForTomorrow = store.assignedShifts
+        .filter { it.spansFromPreviousDay }
+        .groupBy { it.startDate }
 
     val onCallsByAnchorDate = store.onCallShifts.groupBy { it.dateIso }
 
@@ -392,6 +399,7 @@ fun buildMonthGridSnapshots(
 
         val startingShifts = shiftsByStartDate[dateIso].orEmpty()
         val endingOvernightShifts = overnightByEndDate[date].orEmpty()
+        val startingForTomorrowShifts = overnightByStartDateForTomorrow[date].orEmpty()
         val anchoredOnCalls = onCallsByAnchorDate[dateIso].orEmpty()
 
         // Find any call intervals belonging to an on-call shift anchored on ANOTHER day (e.g. tomorrow's on-call shift having an interval tonight!)
@@ -417,6 +425,7 @@ fun buildMonthGridSnapshots(
             isInDisplayedMonth = YearMonth.from(date) == yearMonth,
             shiftsStartingToday = startingShifts,
             overnightShiftsEndingToday = endingOvernightShifts,
+            overnightShiftsStartingTodayForTomorrow = startingForTomorrowShifts,
             onCallShiftsAnchoredToday = anchoredOnCalls,
             externalOnCallIntervalsToday = externalIntervals,
             calendarEvents = dayEvents
@@ -434,6 +443,9 @@ fun buildSingleDaySnapshot(
     val startingShifts = store.assignedShifts.filter { it.dateIso == dateIso }
     val endingOvernightShifts = store.assignedShifts.filter {
         it.spansPastMidnightIntoNextDay && it.endDate == date
+    }
+    val startingForTomorrowShifts = store.assignedShifts.filter {
+        it.spansFromPreviousDay && it.startDate == date
     }
     val anchoredOnCalls = store.onCallShifts.filter { it.dateIso == dateIso }
     val externalIntervals = buildList {
@@ -457,6 +469,7 @@ fun buildSingleDaySnapshot(
         isInDisplayedMonth = YearMonth.from(date) == displayedMonth,
         shiftsStartingToday = startingShifts,
         overnightShiftsEndingToday = endingOvernightShifts,
+        overnightShiftsStartingTodayForTomorrow = startingForTomorrowShifts,
         onCallShiftsAnchoredToday = anchoredOnCalls,
         externalOnCallIntervalsToday = externalIntervals,
         calendarEvents = dayEvents

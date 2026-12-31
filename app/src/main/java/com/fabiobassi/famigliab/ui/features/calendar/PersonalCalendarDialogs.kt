@@ -1,13 +1,18 @@
 package com.fabiobassi.famigliab.ui.features.calendar
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.location.Address
 import android.location.Geocoder
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,11 +44,13 @@ import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Event
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.PhoneInTalk
 import androidx.compose.material.icons.filled.Remove
@@ -58,6 +65,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -68,6 +76,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -104,6 +113,7 @@ import com.fabiobassi.famigliab.data.calendar.DeviceCalendarInfo
 import com.fabiobassi.famigliab.data.calendar.EventRecurrenceEndMode
 import com.fabiobassi.famigliab.data.calendar.EventRecurrenceFrequency
 import com.fabiobassi.famigliab.data.calendar.EventRecurrenceRule
+import com.fabiobassi.famigliab.data.calendar.EventReminderUnit
 import com.fabiobassi.famigliab.data.calendar.HolidayStatusBorderColor
 import com.fabiobassi.famigliab.data.calendar.LinkedOnCallInterval
 import com.fabiobassi.famigliab.data.calendar.MonthlyHoursRecap
@@ -119,6 +129,7 @@ import com.fabiobassi.famigliab.data.calendar.formatDurationHoursMinutes
 import com.fabiobassi.famigliab.data.calendar.formatMinutesAsHoursInput
 import com.fabiobassi.famigliab.data.calendar.parseHexColor
 import com.fabiobassi.famigliab.data.calendar.parseHoursToMinutes
+import com.fabiobassi.famigliab.data.calendar.reminderAmountToMinutes
 import com.fabiobassi.famigliab.ui.features.settings.dialogs.ColorSwatchSelector
 import com.fabiobassi.famigliab.ui.features.settings.dialogs.CustomShiftColorPickerDialog
 import com.fabiobassi.famigliab.ui.features.settings.dialogs.MaterialTimePickerDialog
@@ -158,7 +169,8 @@ fun DayDetailsDialog(
         startDt: LocalDateTime,
         endDt: LocalDateTime,
         allDay: Boolean,
-        rrule: String?
+        rrule: String?,
+        reminderMinutes: List<Int>
     ) -> Unit,
     onUpdateCalendarEvent: (
         eventId: Long,
@@ -170,7 +182,8 @@ fun DayDetailsDialog(
         startDt: LocalDateTime,
         endDt: LocalDateTime,
         allDay: Boolean,
-        rrule: String?
+        rrule: String?,
+        reminderMinutes: List<Int>
     ) -> Unit,
     onDeleteCalendarEvent: (DeviceCalendarEvent) -> Unit,
     onDismissRequest: () -> Unit
@@ -282,7 +295,10 @@ fun DayDetailsDialog(
                     }
                 }
 
-                if (snapshot.shiftsStartingToday.isEmpty() && snapshot.overnightShiftsEndingToday.isEmpty()) {
+                if (snapshot.shiftsStartingToday.isEmpty() &&
+                    snapshot.overnightShiftsEndingToday.isEmpty() &&
+                    snapshot.overnightShiftsStartingTodayForTomorrow.isEmpty()
+                ) {
                     Text(
                         text = stringResource(R.string.day_details_no_shifts),
                         style = MaterialTheme.typography.bodySmall,
@@ -298,6 +314,40 @@ fun DayDetailsDialog(
                         onEdit = { editingCustomShift = shift },
                         onDelete = { onDeleteShift(shift.id) }
                     )
+                }
+
+                // Overnight shifts starting tonight that are anchored on tomorrow
+                snapshot.overnightShiftsStartingTodayForTomorrow.forEach { nextShift ->
+                    val shiftColor = parseHexColor(nextShift.colorHex)
+                    Surface(
+                        shape = CutCornerShape(topStart = 10.dp, bottomStart = 10.dp, topEnd = 0.dp, bottomEnd = 0.dp),
+                        color = shiftColor.copy(alpha = 0.14f),
+                        border = BorderStroke(1.dp, shiftColor.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.CallMade,
+                                contentDescription = null,
+                                tint = shiftColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.shift_overnight_for_next_day,
+                                    nextShift.formattedStartTime(),
+                                    nextShift.localDate.format(shortDayMonthFormatter),
+                                    nextShift.name
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
                 }
 
                 // Quick standard shift assignment chips (Supershift style)
@@ -420,7 +470,7 @@ fun DayDetailsDialog(
             date = snapshot.date,
             writableCalendars = writableCalendars,
             initialEvent = targetEvent,
-            onConfirm = { calId, title, desc, loc, startDt, endDt, allDay, rrule ->
+            onConfirm = { calId, title, desc, loc, startDt, endDt, allDay, rrule, reminders ->
                 if (targetEvent != null) {
                     onUpdateCalendarEvent(
                         targetEvent.eventId,
@@ -432,10 +482,11 @@ fun DayDetailsDialog(
                         startDt,
                         endDt,
                         allDay,
-                        rrule
+                        rrule,
+                        reminders
                     )
                 } else {
-                    onAddCalendarEvent(calId, title, desc, loc, startDt, endDt, allDay, rrule)
+                    onAddCalendarEvent(calId, title, desc, loc, startDt, endDt, allDay, rrule, reminders)
                 }
                 showAddEventDialog = false
                 editingCalendarEvent = null
@@ -590,6 +641,28 @@ private fun AssignedShiftDetailCard(
                                     R.string.shift_overnight_ends_next_day,
                                     shift.endDate.format(shortDayMonthFormatter),
                                     shift.formattedEndTime()
+                                ),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    } else if (shift.spansFromPreviousDay) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SubdirectoryArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                text = stringResource(
+                                    R.string.shift_overnight_starts_prev_day,
+                                    shift.startDate.format(shortDayMonthFormatter),
+                                    shift.formattedStartTime()
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
@@ -873,6 +946,14 @@ private fun CalendarEventDetailCard(
                             modifier = Modifier.size(13.dp)
                         )
                     }
+                    if (event.reminderMinutes.isNotEmpty()) {
+                        Icon(
+                            imageVector = Icons.Default.NotificationsActive,
+                            contentDescription = stringResource(R.string.event_reminders_label),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
                 }
                 if (event.location.isNotBlank()) {
                     val context = LocalContext.current
@@ -956,12 +1037,13 @@ fun CustomAssignedShiftEditorDialog(
     var colorHex by remember(initial) { mutableStateOf(initial?.colorHex ?: ShiftPresetColors.first()) }
     var statusTag by remember(initial) { mutableStateOf(initial?.statusTag ?: ShiftStatusTag.WORKED) }
     var notes by remember(initial) { mutableStateOf(initial?.notes.orEmpty()) }
+    var startsOnPreviousDay by remember(initial) { mutableStateOf(initial?.startsOnPreviousDay ?: false) }
 
     var pickingStart by remember { mutableStateOf(false) }
     var pickingEnd by remember { mutableStateOf(false) }
     var showCustomColor by remember { mutableStateOf(false) }
 
-    val spansPastMidnight = (endHour * 60 + endMinute) <= (startHour * 60 + startMinute) &&
+    val spansCrossMidnight = (endHour * 60 + endMinute) <= (startHour * 60 + startMinute) &&
         !(endHour == 0 && endMinute == 0)
 
     AlertDialog(
@@ -1011,7 +1093,12 @@ fun CustomAssignedShiftEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TimeSelectorCard(
-                        label = stringResource(R.string.settings_shift_start_time),
+                        label = stringResource(R.string.settings_shift_start_time) +
+                            if (spansCrossMidnight && startsOnPreviousDay) {
+                                " (${stringResource(R.string.shift_prev_day_badge)})"
+                            } else {
+                                ""
+                            },
                         hour = startHour,
                         minute = startMinute,
                         onClick = { pickingStart = true },
@@ -1019,12 +1106,41 @@ fun CustomAssignedShiftEditorDialog(
                     )
                     TimeSelectorCard(
                         label = stringResource(R.string.settings_shift_end_time) +
-                            if (spansPastMidnight) " (${stringResource(R.string.shift_next_day_badge)})" else "",
+                            if (spansCrossMidnight && !startsOnPreviousDay) {
+                                " (${stringResource(R.string.shift_next_day_badge)})"
+                            } else {
+                                ""
+                            },
                         hour = endHour,
                         minute = endMinute,
                         onClick = { pickingEnd = true },
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                if (spansCrossMidnight) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(R.string.shift_overnight_anchor_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            FilterChip(
+                                selected = !startsOnPreviousDay,
+                                onClick = { startsOnPreviousDay = false },
+                                label = { Text(stringResource(R.string.shift_overnight_anchor_ends_next_day)) }
+                            )
+                            FilterChip(
+                                selected = startsOnPreviousDay,
+                                onClick = { startsOnPreviousDay = true },
+                                label = { Text(stringResource(R.string.shift_overnight_anchor_starts_prev_day)) }
+                            )
+                        }
+                    }
                 }
 
                 Row(
@@ -1163,7 +1279,8 @@ fun CustomAssignedShiftEditorDialog(
                             notes = notes.trim(),
                             syncedGoogleEventId = initial?.syncedGoogleEventId,
                             isOnCall = isOnCall,
-                            countedMinutesOverride = if (isOnCall) parseHoursToMinutes(countedHoursText) ?: 0 else null
+                            countedMinutesOverride = if (isOnCall) parseHoursToMinutes(countedHoursText) ?: 0 else null,
+                            startsOnPreviousDay = startsOnPreviousDay && spansCrossMidnight
                         )
                     )
                 }
@@ -1767,7 +1884,7 @@ private fun CalendarVisibilityRow(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddUserCalendarEventDialog(
     date: LocalDate,
@@ -1782,7 +1899,8 @@ fun AddUserCalendarEventDialog(
         startDt: LocalDateTime,
         endDt: LocalDateTime,
         allDay: Boolean,
-        rrule: String?
+        rrule: String?,
+        reminderMinutes: List<Int>
     ) -> Unit,
     onDismissRequest: () -> Unit
 ) {
@@ -1849,6 +1967,35 @@ fun AddUserCalendarEventDialog(
     var repeatMenuExpanded by remember { mutableStateOf(false) }
     var repeatCountText by remember(initialEvent) {
         mutableStateOf((initialRecurrence.count ?: 10).toString())
+    }
+
+    val reminderMinutesList = remember(initialEvent) {
+        mutableStateListOf<Int>().apply {
+            addAll(initialEvent?.reminderMinutes.orEmpty().distinct().sorted())
+        }
+    }
+    var reminderMenuExpanded by remember { mutableStateOf(false) }
+    var showCustomReminderDialog by remember { mutableStateOf(false) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { _ -> }
+
+    val ensureNotificationPermissionIfNeeded: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    val addReminderMinutes: (Int) -> Unit = { mins ->
+        val safe = mins.coerceAtLeast(0)
+        if (safe !in reminderMinutesList) {
+            reminderMinutesList.add(safe)
+            reminderMinutesList.sort()
+        }
+        ensureNotificationPermissionIfNeeded()
     }
 
     var pickingStartDate by remember { mutableStateOf(false) }
@@ -2322,6 +2469,114 @@ fun AddUserCalendarEventDialog(
                     }
                 }
 
+                // Reminders section (presets + custom reminder notification)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.NotificationsActive,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.event_reminders_label),
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Box {
+                            TextButton(
+                                onClick = { reminderMenuExpanded = true },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.event_reminder_add),
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = reminderMenuExpanded,
+                                onDismissRequest = { reminderMenuExpanded = false }
+                            ) {
+                                listOf(0, 5, 10, 15, 30, 60, 1440).forEach { presetMinutes ->
+                                    DropdownMenuItem(
+                                        text = { Text(formatReminderLabel(presetMinutes)) },
+                                        onClick = {
+                                            addReminderMinutes(presetMinutes)
+                                            reminderMenuExpanded = false
+                                        }
+                                    )
+                                }
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.event_reminder_custom_option),
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    },
+                                    onClick = {
+                                        reminderMenuExpanded = false
+                                        showCustomReminderDialog = true
+                                    }
+                                )
+                            }
+                        }
+                    }
+
+                    if (reminderMinutesList.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.event_reminder_none),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            reminderMinutesList.forEach { mins ->
+                                InputChip(
+                                    selected = true,
+                                    onClick = { reminderMinutesList.remove(mins) },
+                                    label = {
+                                        Text(
+                                            text = formatReminderLabel(mins),
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Close,
+                                            contentDescription = stringResource(R.string.delete),
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
                 OutlinedTextField(
                     value = location,
                     onValueChange = {
@@ -2482,7 +2737,8 @@ fun AddUserCalendarEventDialog(
                         startDt,
                         endDt,
                         allDay,
-                        finalRecurrence.toRrule(allDay)
+                        finalRecurrence.toRrule(allDay),
+                        reminderMinutesList.toList()
                     )
                 }
             ) {
@@ -2621,6 +2877,102 @@ fun AddUserCalendarEventDialog(
             onDismiss = { pickingEnd = false }
         )
     }
+
+    if (showCustomReminderDialog) {
+        CustomEventReminderDialog(
+            onConfirm = { totalMinutes ->
+                addReminderMinutes(totalMinutes)
+                showCustomReminderDialog = false
+            },
+            onDismissRequest = { showCustomReminderDialog = false }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CustomEventReminderDialog(
+    onConfirm: (Int) -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    var amountText by remember { mutableStateOf("15") }
+    var selectedUnit by remember { mutableStateOf(EventReminderUnit.MINUTES) }
+
+    val parsedAmount = amountText.toIntOrNull()
+    val isValid = parsedAmount != null && parsedAmount >= 0
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = {
+            Text(
+                text = stringResource(R.string.event_reminder_custom_title),
+                style = MaterialTheme.typography.titleLarge
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { raw ->
+                        val digits = raw.filter { it.isDigit() }.take(4)
+                        amountText = digits
+                    },
+                    label = { Text(stringResource(R.string.event_reminder_custom_value)) },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    EventReminderUnit.entries.forEach { unit ->
+                        FilterChip(
+                            selected = selectedUnit == unit,
+                            onClick = { selectedUnit = unit },
+                            label = { Text(reminderUnitLabel(unit)) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = isValid,
+                onClick = {
+                    val amount = parsedAmount ?: return@Button
+                    onConfirm(reminderAmountToMinutes(amount, selectedUnit))
+                }
+            ) {
+                Text(stringResource(R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(stringResource(R.string.cancel))
+            }
+        }
+    )
+}
+
+@Composable
+private fun reminderUnitLabel(unit: EventReminderUnit): String = when (unit) {
+    EventReminderUnit.MINUTES -> stringResource(R.string.event_reminder_unit_minutes)
+    EventReminderUnit.HOURS -> stringResource(R.string.event_reminder_unit_hours)
+    EventReminderUnit.DAYS -> stringResource(R.string.event_reminder_unit_days)
+    EventReminderUnit.WEEKS -> stringResource(R.string.event_reminder_unit_weeks)
+}
+
+@Composable
+private fun formatReminderLabel(minutes: Int): String = when {
+    minutes <= 0 -> stringResource(R.string.event_reminder_at_time)
+    minutes % 10080 == 0 -> stringResource(R.string.event_reminder_weeks_before, minutes / 10080)
+    minutes % 1440 == 0 -> stringResource(R.string.event_reminder_days_before, minutes / 1440)
+    minutes % 60 == 0 -> stringResource(R.string.event_reminder_hours_before, minutes / 60)
+    else -> stringResource(R.string.event_reminder_minutes_before, minutes)
 }
 
 @Composable

@@ -155,7 +155,8 @@ class PersonalCalendarRepository private constructor(context: Context) {
             breakMinutes = template.breakMinutes,
             colorHex = template.colorHex,
             isOnCall = template.isOnCall,
-            countedMinutesOverride = template.countedMinutesOverride
+            countedMinutesOverride = template.countedMinutesOverride,
+            startsOnPreviousDay = template.startsOnPreviousDay
         )
 
         val syncTargetId = mutex.withLock {

@@ -12,6 +12,7 @@ import android.os.Bundle
 import android.provider.CalendarContract
 import androidx.core.content.ContextCompat
 import com.fabiobassi.famigliab.R
+import com.fabiobassi.famigliab.notifications.EventReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -300,7 +301,74 @@ object GoogleCalendarBridge {
             }
         }
 
-        results
+        if (results.isEmpty()) return@withContext results
+
+        val remindersByEventId = queryRemindersForEvents(context, results.map { it.eventId }.toSet())
+        results.map { event ->
+            val reminders = remindersByEventId[event.eventId].orEmpty()
+            if (reminders.isEmpty()) event else event.copy(reminderMinutes = reminders)
+        }
+    }
+
+    private fun queryRemindersForEvents(
+        context: Context,
+        eventIds: Set<Long>
+    ): Map<Long, List<Int>> {
+        if (eventIds.isEmpty() || !hasReadPermission(context)) return emptyMap()
+        val grouped = mutableMapOf<Long, MutableSet<Int>>()
+        eventIds.chunked(200).forEach { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            val args = chunk.map { it.toString() }.toTypedArray()
+            runCatching {
+                context.contentResolver.query(
+                    CalendarContract.Reminders.CONTENT_URI,
+                    arrayOf(
+                        CalendarContract.Reminders.EVENT_ID,
+                        CalendarContract.Reminders.MINUTES
+                    ),
+                    "${CalendarContract.Reminders.EVENT_ID} IN ($placeholders)",
+                    args,
+                    "${CalendarContract.Reminders.MINUTES} ASC"
+                )?.use { cursor ->
+                    val evIdx = cursor.getColumnIndexOrThrow(CalendarContract.Reminders.EVENT_ID)
+                    val minIdx = cursor.getColumnIndexOrThrow(CalendarContract.Reminders.MINUTES)
+                    while (cursor.moveToNext()) {
+                        val evId = cursor.getLong(evIdx)
+                        val mins = cursor.getInt(minIdx)
+                        if (mins >= 0) {
+                            grouped.getOrPut(evId) { linkedSetOf() }.add(mins)
+                        }
+                    }
+                }
+            }
+        }
+        return grouped.mapValues { (_, set) -> set.sorted() }
+    }
+
+    private fun replaceEventReminders(
+        context: Context,
+        eventId: Long,
+        reminderMinutesList: List<Int>
+    ) {
+        runCatching {
+            context.contentResolver.delete(
+                CalendarContract.Reminders.CONTENT_URI,
+                "${CalendarContract.Reminders.EVENT_ID} = ?",
+                arrayOf(eventId.toString())
+            )
+            reminderMinutesList
+                .filter { it >= 0 }
+                .distinct()
+                .sorted()
+                .forEach { minutes ->
+                    val values = ContentValues().apply {
+                        put(CalendarContract.Reminders.EVENT_ID, eventId)
+                        put(CalendarContract.Reminders.MINUTES, minutes)
+                        put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+                    }
+                    context.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, values)
+                }
+        }
     }
 
     suspend fun insertUserCalendarEvent(
@@ -312,7 +380,8 @@ object GoogleCalendarBridge {
         startDateTime: LocalDateTime,
         endDateTime: LocalDateTime,
         allDay: Boolean,
-        rrule: String? = null
+        rrule: String? = null,
+        reminderMinutes: List<Int> = emptyList()
     ): Long? = withContext(Dispatchers.IO) {
         if (!hasWritePermission(context)) return@withContext null
         val zone = if (allDay) ZoneId.of("UTC") else ZoneId.systemDefault()
@@ -333,6 +402,7 @@ object GoogleCalendarBridge {
             if (candidate <= startMillis) startMillis + 3_600_000L else candidate
         }
         val normalizedRrule = rrule?.trim()?.takeIf { it.isNotEmpty() }
+        val normalizedReminders = reminderMinutes.filter { it >= 0 }.distinct().sorted()
 
         val insertedId = runCatching {
             enableCalendarSyncAndVisibility(context, calendarId)
@@ -345,6 +415,7 @@ object GoogleCalendarBridge {
                 put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
                 put(CalendarContract.Events.EVENT_TIMEZONE, zone.id)
                 put(CalendarContract.Events.STATUS, CalendarContract.Events.STATUS_CONFIRMED)
+                put(CalendarContract.Events.HAS_ALARM, if (normalizedReminders.isNotEmpty()) 1 else 0)
                 if (normalizedRrule != null) {
                     put(CalendarContract.Events.RRULE, normalizedRrule)
                     put(CalendarContract.Events.DURATION, buildRfc5545Duration(startMillis, endMillis, allDay))
@@ -358,6 +429,16 @@ object GoogleCalendarBridge {
         }.getOrNull()
 
         if (insertedId != null) {
+            replaceEventReminders(context, insertedId, normalizedReminders)
+            EventReminderScheduler.scheduleReminders(
+                context = context,
+                eventId = insertedId,
+                title = title.trim(),
+                location = location.trim(),
+                startDateTime = startDateTime,
+                allDay = allDay,
+                reminderMinutesList = normalizedReminders
+            )
             requestImmediateGoogleSync(context, calendarId)
         }
         insertedId
@@ -374,7 +455,8 @@ object GoogleCalendarBridge {
         startDateTime: LocalDateTime,
         endDateTime: LocalDateTime,
         allDay: Boolean,
-        rrule: String? = null
+        rrule: String? = null,
+        reminderMinutes: List<Int> = emptyList()
     ): Boolean = withContext(Dispatchers.IO) {
         if (!hasWritePermission(context)) return@withContext false
         val zone = if (allDay) ZoneId.of("UTC") else ZoneId.systemDefault()
@@ -395,6 +477,7 @@ object GoogleCalendarBridge {
             if (candidate <= startMillis) startMillis + 3_600_000L else candidate
         }
         val normalizedRrule = rrule?.trim()?.takeIf { it.isNotEmpty() }
+        val normalizedReminders = reminderMinutes.filter { it >= 0 }.distinct().sorted()
 
         val updated = runCatching {
             val eventUri = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)
@@ -406,6 +489,7 @@ object GoogleCalendarBridge {
                 put(CalendarContract.Events.DTSTART, startMillis)
                 put(CalendarContract.Events.ALL_DAY, if (allDay) 1 else 0)
                 put(CalendarContract.Events.EVENT_TIMEZONE, zone.id)
+                put(CalendarContract.Events.HAS_ALARM, if (normalizedReminders.isNotEmpty()) 1 else 0)
                 if (normalizedRrule != null) {
                     put(CalendarContract.Events.RRULE, normalizedRrule)
                     putNull(CalendarContract.Events.DTEND)
@@ -421,6 +505,16 @@ object GoogleCalendarBridge {
         }.getOrDefault(false)
 
         if (updated) {
+            replaceEventReminders(context, eventId, normalizedReminders)
+            EventReminderScheduler.scheduleReminders(
+                context = context,
+                eventId = eventId,
+                title = title.trim(),
+                location = location.trim(),
+                startDateTime = startDateTime,
+                allDay = allDay,
+                reminderMinutesList = normalizedReminders
+            )
             val syncCalId = if (previousCalendarId == newCalendarId) newCalendarId else null
             requestImmediateGoogleSync(context, syncCalId)
         }
@@ -449,6 +543,7 @@ object GoogleCalendarBridge {
         }.getOrDefault(false)
 
         if (deleted) {
+            EventReminderScheduler.cancelReminders(context, eventId)
             requestImmediateGoogleSync(context, calendarId)
         }
         deleted

@@ -41,6 +41,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -199,13 +200,15 @@ fun ManageShiftTemplatesDialog(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
-                                        val nextDaySuffix = if (template.spansPastMidnightIntoNextDay) {
-                                            " (${stringResource(R.string.shift_next_day_badge)})"
-                                        } else {
-                                            ""
+                                        val dayBadgeSuffix = when {
+                                            template.spansPastMidnightIntoNextDay ->
+                                                " (${stringResource(R.string.shift_next_day_badge)})"
+                                            template.spansFromPreviousDay ->
+                                                " (${stringResource(R.string.shift_prev_day_badge)})"
+                                            else -> ""
                                         }
                                         Text(
-                                            text = "${template.formattedTimeRange()}$nextDaySuffix · ${
+                                            text = "${template.formattedTimeRange()}$dayBadgeSuffix · ${
                                                 formatDurationHoursMinutes(template.durationMinutes)
                                             }",
                                             style = MaterialTheme.typography.labelSmall,
@@ -286,6 +289,7 @@ fun EditShiftTemplateDialog(
         )
     }
     var colorHex by remember(initial) { mutableStateOf(initial?.colorHex ?: ShiftPresetColors.first()) }
+    var startsOnPreviousDay by remember(initial) { mutableStateOf(initial?.startsOnPreviousDay ?: false) }
 
     var pickingStartTime by remember { mutableStateOf(false) }
     var pickingEndTime by remember { mutableStateOf(false) }
@@ -305,7 +309,8 @@ fun EditShiftTemplateDialog(
         breakMinutes = if (isOnCall) 0 else (breakText.toIntOrNull()?.coerceAtLeast(0) ?: 0),
         colorHex = colorHex,
         isOnCall = isOnCall,
-        countedMinutesOverride = parsedOnCallMinutes
+        countedMinutesOverride = parsedOnCallMinutes,
+        startsOnPreviousDay = startsOnPreviousDay
     )
 
     val previewColor = parseHexColor(colorHex)
@@ -359,7 +364,7 @@ fun EditShiftTemplateDialog(
                                 Text(
                                     text = "${previewTemplate.shortCode}  ${
                                         formatHhMm(startHour, startMinute)
-                                    }${if (previewTemplate.spansPastMidnightIntoNextDay) "→" else "–"}${
+                                    }${if (previewTemplate.spansCrossMidnight) "→" else "–"}${
                                         formatHhMm(endHour, endMinute)
                                     }",
                                     style = MaterialTheme.typography.labelLarge,
@@ -369,10 +374,12 @@ fun EditShiftTemplateDialog(
                         }
                         Text(
                             text = formatDurationHoursMinutes(previewTemplate.durationMinutes) +
-                                if (previewTemplate.spansPastMidnightIntoNextDay) {
-                                    " (${stringResource(R.string.shift_next_day_badge)})"
-                                } else {
-                                    ""
+                                when {
+                                    previewTemplate.spansPastMidnightIntoNextDay ->
+                                        " (${stringResource(R.string.shift_next_day_badge)})"
+                                    previewTemplate.spansFromPreviousDay ->
+                                        " (${stringResource(R.string.shift_prev_day_badge)})"
+                                    else -> ""
                                 },
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.SemiBold,
@@ -410,7 +417,12 @@ fun EditShiftTemplateDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TimeSelectorCard(
-                        label = stringResource(R.string.settings_shift_start_time),
+                        label = stringResource(R.string.settings_shift_start_time) +
+                            if (previewTemplate.spansFromPreviousDay) {
+                                " (${stringResource(R.string.shift_prev_day_badge)})"
+                            } else {
+                                ""
+                            },
                         hour = startHour,
                         minute = startMinute,
                         onClick = { pickingStartTime = true },
@@ -428,6 +440,31 @@ fun EditShiftTemplateDialog(
                         onClick = { pickingEndTime = true },
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                if (previewTemplate.spansCrossMidnight) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(R.string.shift_overnight_anchor_label),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            FilterChip(
+                                selected = !startsOnPreviousDay,
+                                onClick = { startsOnPreviousDay = false },
+                                label = { Text(stringResource(R.string.shift_overnight_anchor_ends_next_day)) }
+                            )
+                            FilterChip(
+                                selected = startsOnPreviousDay,
+                                onClick = { startsOnPreviousDay = true },
+                                label = { Text(stringResource(R.string.shift_overnight_anchor_starts_prev_day)) }
+                            )
+                        }
+                    }
                 }
 
                 Row(
@@ -510,7 +547,8 @@ fun EditShiftTemplateDialog(
                     onConfirm(
                         previewTemplate.copy(
                             name = name.trim(),
-                            shortCode = finalCode
+                            shortCode = finalCode,
+                            startsOnPreviousDay = startsOnPreviousDay && previewTemplate.spansCrossMidnight
                         )
                     )
                 }

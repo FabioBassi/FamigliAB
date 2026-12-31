@@ -291,8 +291,14 @@
     <string name="shift_tag_sick">Malattia</string>
     <string name="shift_tag_sick_short">MAL</string>
     <string name="shift_next_day_badge">+1g</string>
+    <string name="shift_prev_day_badge">-1g</string>
     <string name="shift_overnight_ends_next_day">Termina il giorno successivo (%1$s) alle %2$s</string>
+    <string name="shift_overnight_starts_prev_day">Inizia il giorno precedente (%1$s) alle %2$s</string>
     <string name="shift_overnight_from_prev_day">Continua dal %1$s (%2$s) · termina oggi alle %3$s</string>
+    <string name="shift_overnight_for_next_day">Inizia oggi alle %1$s · turno del %2$s (%3$s)</string>
+    <string name="shift_overnight_anchor_label">Collocazione turno notturno</string>
+    <string name="shift_overnight_anchor_ends_next_day">Termina il giorno dopo (+1g)</string>
+    <string name="shift_overnight_anchor_starts_prev_day">Inizia il giorno prima (-1g)</string>
     <string name="shift_duration_label">Durata: %1$s</string>
     <string name="shift_break_minutes">Pausa non retribuita (min)</string>
     <string name="shift_is_on_call_label">Turno di reperibilità</string>
@@ -355,6 +361,24 @@
     <string name="event_repeat_ends_after">Dopo</string>
     <string name="event_repeat_until_date">Ripeti fino al</string>
     <string name="event_repeat_occurrences">Ripetizioni</string>
+    <string name="event_reminders_label">Promemoria</string>
+    <string name="event_reminder_add">Aggiungi promemoria</string>
+    <string name="event_reminder_none">Nessun promemoria</string>
+    <string name="event_reminder_at_time">All\'ora dell\'evento</string>
+    <string name="event_reminder_minutes_before">%1$d min prima</string>
+    <string name="event_reminder_hours_before">%1$d ore prima</string>
+    <string name="event_reminder_days_before">%1$d giorni prima</string>
+    <string name="event_reminder_weeks_before">%1$d settimane prima</string>
+    <string name="event_reminder_custom_option">Personalizzato…</string>
+    <string name="event_reminder_custom_title">Promemoria personalizzato</string>
+    <string name="event_reminder_custom_value">Tempo prima dell\'evento</string>
+    <string name="event_reminder_unit_minutes">Minuti</string>
+    <string name="event_reminder_unit_hours">Ore</string>
+    <string name="event_reminder_unit_days">Giorni</string>
+    <string name="event_reminder_unit_weeks">Settimane</string>
+    <string name="event_reminder_channel_name">Promemoria eventi calendario</string>
+    <string name="event_reminder_channel_description">Notifiche per gli eventi del calendario in arrivo</string>
+    <string name="event_reminder_notification_fallback_body">Evento del calendario in arrivo</string>
 
     <!-- Settings: Calendar & Work Shifts -->
     <string name="settings_calendar_section">Calendario e Turni di Lavoro</string>

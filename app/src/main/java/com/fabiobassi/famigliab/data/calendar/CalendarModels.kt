@@ -33,13 +33,23 @@ data class ShiftTemplate(
     val breakMinutes: Int = 0,
     val colorHex: String = "#1E88E5",
     val isOnCall: Boolean = false,
-    val countedMinutesOverride: Int? = null
+    val countedMinutesOverride: Int? = null,
+    val startsOnPreviousDay: Boolean = false
 ) {
-    val spansToNextDay: Boolean
+    val spansOvernight: Boolean
         get() = (endHour * 60 + endMinute) <= (startHour * 60 + startMinute)
 
+    val spansCrossMidnight: Boolean
+        get() = spansOvernight && !(endHour == 0 && endMinute == 0)
+
+    val spansToNextDay: Boolean
+        get() = spansOvernight && !startsOnPreviousDay
+
     val spansPastMidnightIntoNextDay: Boolean
-        get() = spansToNextDay && !(endHour == 0 && endMinute == 0)
+        get() = spansCrossMidnight && !startsOnPreviousDay
+
+    val spansFromPreviousDay: Boolean
+        get() = spansCrossMidnight && startsOnPreviousDay
 
     val durationMinutes: Int
         get() {
@@ -48,7 +58,7 @@ data class ShiftTemplate(
             }
             val startTotal = startHour * 60 + startMinute
             val endTotal = endHour * 60 + endMinute
-            val raw = if (spansToNextDay) {
+            val raw = if (spansOvernight) {
                 (24 * 60 - startTotal) + endTotal
             } else {
                 endTotal - startTotal
@@ -77,22 +87,35 @@ data class AssignedShift(
     val notes: String = "",
     val syncedGoogleEventId: Long? = null,
     val isOnCall: Boolean = false,
-    val countedMinutesOverride: Int? = null
+    val countedMinutesOverride: Int? = null,
+    val startsOnPreviousDay: Boolean = false
 ) {
     val localDate: LocalDate
         get() = LocalDate.parse(dateIso)
 
-    val spansToNextDay: Boolean
+    val spansOvernight: Boolean
         get() = (endHour * 60 + endMinute) <= (startHour * 60 + startMinute)
 
+    val spansCrossMidnight: Boolean
+        get() = spansOvernight && !(endHour == 0 && endMinute == 0)
+
+    val spansToNextDay: Boolean
+        get() = spansOvernight && !startsOnPreviousDay
+
     val spansPastMidnightIntoNextDay: Boolean
-        get() = spansToNextDay && !(endHour == 0 && endMinute == 0)
+        get() = spansCrossMidnight && !startsOnPreviousDay
+
+    val spansFromPreviousDay: Boolean
+        get() = spansCrossMidnight && startsOnPreviousDay
+
+    val startDate: LocalDate
+        get() = if (spansFromPreviousDay) localDate.minusDays(1) else localDate
 
     val endDate: LocalDate
         get() = if (spansToNextDay) localDate.plusDays(1) else localDate
 
     val startDateTime: LocalDateTime
-        get() = localDate.atTime(startHour, startMinute)
+        get() = startDate.atTime(startHour, startMinute)
 
     val endDateTime: LocalDateTime
         get() = endDate.atTime(endHour, endMinute)
@@ -104,7 +127,7 @@ data class AssignedShift(
             }
             val startTotal = startHour * 60 + startMinute
             val endTotal = endHour * 60 + endMinute
-            val raw = if (spansToNextDay) {
+            val raw = if (spansOvernight) {
                 (24 * 60 - startTotal) + endTotal
             } else {
                 endTotal - startTotal
@@ -307,6 +330,18 @@ data class EventRecurrenceRule(
     }
 }
 
+enum class EventReminderUnit(val minutesMultiplier: Int) {
+    MINUTES(1),
+    HOURS(60),
+    DAYS(1440),
+    WEEKS(10080)
+}
+
+fun reminderAmountToMinutes(amount: Int, unit: EventReminderUnit): Int =
+    (amount.coerceAtLeast(0).toLong() * unit.minutesMultiplier.toLong())
+        .coerceAtMost(Int.MAX_VALUE.toLong())
+        .toInt()
+
 data class DeviceCalendarEvent(
     val eventId: Long,
     val calendarId: Long,
@@ -321,7 +356,8 @@ data class DeviceCalendarEvent(
     val allDay: Boolean,
     val colorArgb: Int,
     val isWritable: Boolean = true,
-    val rrule: String? = null
+    val rrule: String? = null,
+    val reminderMinutes: List<Int> = emptyList()
 ) {
     val isRecurring: Boolean
         get() = !rrule.isNullOrBlank()
@@ -375,6 +411,7 @@ data class DayScheduleSnapshot(
     val isInDisplayedMonth: Boolean,
     val shiftsStartingToday: List<AssignedShift>,
     val overnightShiftsEndingToday: List<AssignedShift>,
+    val overnightShiftsStartingTodayForTomorrow: List<AssignedShift> = emptyList(),
     val onCallShiftsAnchoredToday: List<OnCallShift>,
     val externalOnCallIntervalsToday: List<LinkedOnCallInterval>,
     val calendarEvents: List<DeviceCalendarEvent>

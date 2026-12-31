@@ -306,8 +306,14 @@
     <string name="shift_tag_sick">Sick day</string>
     <string name="shift_tag_sick_short">SICK</string>
     <string name="shift_next_day_badge">+1d</string>
+    <string name="shift_prev_day_badge">-1d</string>
     <string name="shift_overnight_ends_next_day">Ends next day (%1$s) at %2$s</string>
+    <string name="shift_overnight_starts_prev_day">Starts previous day (%1$s) at %2$s</string>
     <string name="shift_overnight_from_prev_day">Continues from %1$s (%2$s) · ends today at %3$s</string>
+    <string name="shift_overnight_for_next_day">Starts today at %1$s · belongs to %2$s (%3$s)</string>
+    <string name="shift_overnight_anchor_label">Overnight placement</string>
+    <string name="shift_overnight_anchor_ends_next_day">Ends next day (+1d)</string>
+    <string name="shift_overnight_anchor_starts_prev_day">Starts previous day (-1d)</string>
     <string name="shift_duration_label">Duration: %1$s</string>
     <string name="shift_break_minutes">Unpaid break (min)</string>
     <string name="shift_is_on_call_label">On-call shift</string>
@@ -370,6 +376,24 @@
     <string name="event_repeat_ends_after">After</string>
     <string name="event_repeat_until_date">Repeat until</string>
     <string name="event_repeat_occurrences">Occurrences</string>
+    <string name="event_reminders_label">Reminders</string>
+    <string name="event_reminder_add">Add reminder</string>
+    <string name="event_reminder_none">No reminders</string>
+    <string name="event_reminder_at_time">At time of event</string>
+    <string name="event_reminder_minutes_before">%1$d min before</string>
+    <string name="event_reminder_hours_before">%1$d h before</string>
+    <string name="event_reminder_days_before">%1$d day(s) before</string>
+    <string name="event_reminder_weeks_before">%1$d week(s) before</string>
+    <string name="event_reminder_custom_option">Custom…</string>
+    <string name="event_reminder_custom_title">Custom reminder</string>
+    <string name="event_reminder_custom_value">Time before event</string>
+    <string name="event_reminder_unit_minutes">Minutes</string>
+    <string name="event_reminder_unit_hours">Hours</string>
+    <string name="event_reminder_unit_days">Days</string>
+    <string name="event_reminder_unit_weeks">Weeks</string>
+    <string name="event_reminder_channel_name">Calendar event reminders</string>
+    <string name="event_reminder_channel_description">Notifications for upcoming calendar events</string>
+    <string name="event_reminder_notification_fallback_body">Upcoming calendar event</string>
 
     <!-- Settings: Calendar & Work Shifts -->
     <string name="settings_calendar_section">Calendar &amp; Work Shifts</string>

@@ -377,8 +377,8 @@ fun PersonalCalendarScreen(
                 showAddEventDialog = false
                 showAddCalendarDialog = true
             },
-            onConfirm = { calId, title, desc, loc, startDt, endDt, allDay, rrule ->
-                viewModel.addUserCalendarEvent(calId, title, desc, loc, startDt, endDt, allDay, rrule)
+            onConfirm = { calId, title, desc, loc, startDt, endDt, allDay, rrule, reminders ->
+                viewModel.addUserCalendarEvent(calId, title, desc, loc, startDt, endDt, allDay, rrule, reminders)
                 showAddEventDialog = false
             },
             onDismissRequest = { showAddEventDialog = false }
@@ -913,6 +913,7 @@ private fun CalendarDayCell(
             var renderedCount = 0
             val totalItems = snapshot.overnightShiftsEndingToday.size +
                 snapshot.shiftsStartingToday.size +
+                snapshot.overnightShiftsStartingTodayForTomorrow.size +
                 snapshot.onCallShiftsAnchoredToday.size +
                 snapshot.externalOnCallIntervalsToday.size +
                 snapshot.calendarEvents.size
@@ -926,6 +927,12 @@ private fun CalendarDayCell(
             for (shift in snapshot.shiftsStartingToday) {
                 if (renderedCount >= maxBadges) break
                 WorkShiftCellBadge(shift = shift)
+                renderedCount++
+            }
+
+            for (upcoming in snapshot.overnightShiftsStartingTodayForTomorrow) {
+                if (renderedCount >= maxBadges) break
+                OvernightLeadInCellBadge(shift = upcoming)
                 renderedCount++
             }
 
@@ -1001,9 +1008,49 @@ private fun OvernightContinuationCellBadge(shift: AssignedShift) {
 }
 
 /**
+ * Right-docked chamfered lead-in badge shown on Day D-1 when a shift placed on Day D
+ * begins on the previous evening (e.g. 23:00 → 07:00 anchored on Day D).
+ */
+@Composable
+private fun OvernightLeadInCellBadge(shift: AssignedShift) {
+    val shiftColor = parseHexColor(shift.colorHex)
+    val statusBorder = shift.statusTag.borderColorOrNull()
+    val shape = CutCornerShape(
+        topStart = 4.dp,
+        bottomStart = 4.dp,
+        topEnd = 0.dp,
+        bottomEnd = 0.dp
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(shiftColor.copy(alpha = 0.22f))
+            .border(
+                width = if (statusBorder != null) 1.8.dp else 1.dp,
+                color = statusBorder ?: shiftColor.copy(alpha = 0.75f),
+                shape = shape
+            )
+            .padding(horizontal = 3.dp, vertical = 1.dp),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        Text(
+            text = "${shift.formattedStartTime()}→",
+            fontSize = 8.5.sp,
+            lineHeight = 10.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Clip
+        )
+    }
+}
+
+/**
  * Distinct chamfered/cut-corner shape for Work Shifts (Supershift style), contrasting sharply
  * with rounded pill Calendar Events.
- * - Overnight shifts dock flush to the right cell edge with an arrow (`23→07`).
+ * - Overnight shifts ending next day dock flush to the right cell edge with an arrow (`23→7`).
+ * - Overnight shifts starting the previous day dock flush to the left cell edge (`23→7`).
  * - Holidays ("Ferie") and Sick days ("Malattia") are marked via a bold colored border around the shift shape.
  */
 @Composable
@@ -1011,13 +1058,16 @@ private fun WorkShiftCellBadge(shift: AssignedShift) {
     val shiftColor = parseHexColor(shift.colorHex)
     val contentColor = contrastingContentColor(shiftColor)
     val statusBorderColor = shift.statusTag.borderColorOrNull()
-    val shape = if (shift.spansPastMidnightIntoNextDay) {
-        CutCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 0.dp, bottomEnd = 0.dp)
-    } else {
-        CutCornerShape(5.dp)
+    val shape = when {
+        shift.spansPastMidnightIntoNextDay ->
+            CutCornerShape(topStart = 5.dp, bottomStart = 5.dp, topEnd = 0.dp, bottomEnd = 0.dp)
+        shift.spansFromPreviousDay ->
+            CutCornerShape(topStart = 0.dp, bottomStart = 0.dp, topEnd = 5.dp, bottomEnd = 5.dp)
+        else ->
+            CutCornerShape(5.dp)
     }
 
-    val labelText = if (shift.spansPastMidnightIntoNextDay) {
+    val labelText = if (shift.spansPastMidnightIntoNextDay || shift.spansFromPreviousDay) {
         "${shift.shortCode} ${shift.startHour}→${shift.endHour}"
     } else {
         shift.shortCode
@@ -1217,6 +1267,7 @@ private fun DayPeekPopup(
 
     val hasAnyContent = snapshot.overnightShiftsEndingToday.isNotEmpty() ||
         snapshot.shiftsStartingToday.isNotEmpty() ||
+        snapshot.overnightShiftsStartingTodayForTomorrow.isNotEmpty() ||
         snapshot.onCallShiftsAnchoredToday.isNotEmpty() ||
         snapshot.externalOnCallIntervalsToday.isNotEmpty() ||
         snapshot.calendarEvents.isNotEmpty()
@@ -1360,17 +1411,41 @@ private fun DayPeekPopup(
                                             )
                                         }
                                     }
-                                    val nextDay = if (shift.spansPastMidnightIntoNextDay) {
-                                        " (${stringResource(R.string.shift_next_day_badge)})"
-                                    } else {
-                                        ""
+                                    val dayBadge = when {
+                                        shift.spansPastMidnightIntoNextDay ->
+                                            " (${stringResource(R.string.shift_next_day_badge)})"
+                                        shift.spansFromPreviousDay ->
+                                            " (${stringResource(R.string.shift_prev_day_badge)})"
+                                        else -> ""
                                     }
                                     Text(
-                                        text = "${shift.formattedTimeRange()}$nextDay",
+                                        text = "${shift.formattedTimeRange()}$dayBadge",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
+                            }
+                        }
+
+                        // 2b. Overnight shifts starting tonight that belong to tomorrow
+                        snapshot.overnightShiftsStartingTodayForTomorrow.forEach { nextShift ->
+                            val shiftColor = parseHexColor(nextShift.colorHex)
+                            val borderColor = nextShift.statusTag.borderColorOrNull() ?: shiftColor
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SubdirectoryArrowRight,
+                                    contentDescription = null,
+                                    tint = borderColor,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = "${nextShift.name} · ${nextShift.formattedStartTime()} →",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
 
