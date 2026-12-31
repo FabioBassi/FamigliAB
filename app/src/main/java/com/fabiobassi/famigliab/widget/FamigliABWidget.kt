@@ -77,6 +77,10 @@ class BudgetingWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = SingleSectionWidget("budgeting", R.drawable.ic_budgeting)
 }
 
+class CalendarWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = SingleSectionWidget("calendar", R.drawable.ic_calendar)
+}
+
 class PoopTrackerWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget = SingleSectionWidget("poop_tracker", R.drawable.ic_poop)
 }

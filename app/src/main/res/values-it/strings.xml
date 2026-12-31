@@ -408,4 +408,15 @@
     <string name="settings_preset_afternoon_code">P</string>
     <string name="settings_preset_night">Notte</string>
     <string name="settings_preset_night_code">N</string>
+
+    <!-- Calendar Agenda Widget -->
+    <string name="calendar_agenda_widget_label">Agenda Calendario</string>
+    <string name="calendar_agenda_widget_description">Calendario ridimensionabile in sola lettura con gli eventi di oggi e dei giorni successivi</string>
+    <string name="calendar_tomorrow">Domani</string>
+    <string name="calendar_widget_no_events">Nessun evento</string>
+    <string name="calendar_widget_more_events">+%1$d altri</string>
+
+    <!-- Calendar Month Grid Widget -->
+    <string name="calendar_month_widget_label">Calendario Mensile</string>
+    <string name="calendar_month_widget_description">Calendario mensile ridimensionabile identico alla vista nell\'app</string>
 </resources>

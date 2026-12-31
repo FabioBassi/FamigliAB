@@ -44,6 +44,42 @@
         </receiver>
 
         <receiver
+            android:name=".widget.CalendarWidgetReceiver"
+            android:exported="true"
+            android:label="@string/calendar_section_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/famigliab_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.CalendarAgendaWidgetReceiver"
+            android:exported="true"
+            android:label="@string/calendar_agenda_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/famigliab_calendar_agenda_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.CalendarMonthWidgetReceiver"
+            android:exported="true"
+            android:label="@string/calendar_month_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/famigliab_calendar_month_widget_info" />
+        </receiver>
+
+        <receiver
             android:name=".widget.PoopTrackerWidgetReceiver"
             android:exported="true"
             android:label="@string/poop_tracker">

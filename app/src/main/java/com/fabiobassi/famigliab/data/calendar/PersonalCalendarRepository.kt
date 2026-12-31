@@ -3,6 +3,8 @@ package com.fabiobassi.famigliab.data.calendar
 import android.content.Context
 import com.fabiobassi.famigliab.R
 import com.fabiobassi.famigliab.wearsync.WearSyncManager
+import com.fabiobassi.famigliab.widget.CalendarAgendaWidget
+import com.fabiobassi.famigliab.widget.CalendarMonthWidget
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -64,6 +66,8 @@ class PersonalCalendarRepository private constructor(context: Context) {
         }
         _storeState.value = data
         WearSyncManager.pushSnapshotAsync(appContext)
+        CalendarAgendaWidget.triggerUpdateAsync(appContext)
+        CalendarMonthWidget.triggerUpdateAsync(appContext)
     }
 
     // --- Shift Templates (Supershift-style standard shifts) ---

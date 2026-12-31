@@ -68,6 +68,8 @@ import com.fabiobassi.famigliab.ui.features.poop_tracker.PoopTrackerScreenContai
 import com.fabiobassi.famigliab.ui.features.settings.SettingsScreen
 import com.fabiobassi.famigliab.ui.theme.FamigliABTheme
 import com.fabiobassi.famigliab.wearsync.WearSyncManager
+import com.fabiobassi.famigliab.widget.CalendarAgendaWidget
+import com.fabiobassi.famigliab.widget.CalendarMonthWidget
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
@@ -88,6 +90,8 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         WearSyncManager.pushSnapshotAsync(applicationContext)
+        CalendarAgendaWidget.triggerUpdateAsync(applicationContext)
+        CalendarMonthWidget.triggerUpdateAsync(applicationContext)
     }
 
     override fun onNewIntent(intent: Intent) {

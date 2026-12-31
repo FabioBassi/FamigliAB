@@ -424,4 +424,15 @@
     <string name="settings_preset_afternoon_code">A</string>
     <string name="settings_preset_night">Night</string>
     <string name="settings_preset_night_code">N</string>
+
+    <!-- Calendar Agenda Widget -->
+    <string name="calendar_agenda_widget_label">Calendar Agenda</string>
+    <string name="calendar_agenda_widget_description">Read-only resizable calendar showing today\'s and upcoming events</string>
+    <string name="calendar_tomorrow">Tomorrow</string>
+    <string name="calendar_widget_no_events">No events</string>
+    <string name="calendar_widget_more_events">+%1$d more</string>
+
+    <!-- Calendar Month Grid Widget -->
+    <string name="calendar_month_widget_label">Monthly Calendar</string>
+    <string name="calendar_month_widget_description">Resizable full-month calendar mirroring the in-app calendar view</string>
 </resources>

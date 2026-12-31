@@ -21,6 +21,8 @@ import com.fabiobassi.famigliab.data.calendar.PersonalCalendarStoreData
 import com.fabiobassi.famigliab.data.calendar.ShiftStatusTag
 import com.fabiobassi.famigliab.data.calendar.ShiftTemplate
 import com.fabiobassi.famigliab.data.calendar.parseHexColor
+import com.fabiobassi.famigliab.widget.CalendarAgendaWidget
+import com.fabiobassi.famigliab.widget.CalendarMonthWidget
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -196,6 +198,8 @@ class PersonalCalendarViewModel(application: Application) : AndroidViewModel(app
                 targetSyncCalendarId = syncTargetId,
                 exportedShiftFingerprints = exportedFingerprints
             )
+            CalendarAgendaWidget.triggerUpdateAsync(appContext)
+            CalendarMonthWidget.triggerUpdateAsync(appContext)
         }
     }
 
