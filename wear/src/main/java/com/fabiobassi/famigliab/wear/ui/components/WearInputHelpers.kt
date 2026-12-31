@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.ButtonGroup
 import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
@@ -156,44 +155,39 @@ fun PersonSelectorGroup(
 }
 
 /**
- * Circular-watch-friendly on-display numeric keypad for fast expense amounts and odometer entry,
- * with a fallback button to invoke the system Wear OS on-display keyboard / voice input.
+ * Fixed spatial numeric keypad for Wear OS following Material 3 guidelines,
+ * with the confirm EdgeButton placed in ScreenScaffold's edgeButton slot.
  */
 @Composable
 fun WearNumericKeypadScreen(
     title: String,
-    initialValue: String,
-    suffix: String,
-    allowDecimal: Boolean,
+    initialValue: String = "",
+    suffix: String = "",
+    allowDecimal: Boolean = true,
     onConfirm: (String) -> Unit,
 ) {
-    var input by remember(initialValue) { mutableStateOf(initialValue) }
-    val keyboardInput = rememberRemoteTextInput { typed ->
-        val sanitized = typed.replace(",", ".").filter { ch ->
-            ch.isDigit() || (allowDecimal && ch == '.')
-        }
-        if (sanitized.isNotEmpty()) {
-            input = sanitized
-        }
-    }
+    var input by remember { mutableStateOf(initialValue) }
 
-    val isValid = if (allowDecimal) {
-        (input.toDoubleOrNull() ?: 0.0) > 0.0
-    } else {
-        (input.toIntOrNull() ?: -1) >= 0 && input.isNotEmpty()
+    val keyboardInput = rememberRemoteTextInput { typed ->
+        val cleaned = typed.replace(",", ".").filter {
+            it.isDigit() || (allowDecimal && it == '.')
+        }
+        if (cleaned.isNotEmpty()) {
+            input = cleaned
+        }
     }
 
     fun appendDigit(digit: String) {
         if (input.length >= 9) return
-        if (allowDecimal && input.contains('.')) {
-            val decimals = input.substringAfter('.')
+        if (allowDecimal && input.contains(".")) {
+            val decimals = input.substringAfter(".")
             if (decimals.length >= 2) return
         }
         input = if (input == "0" && digit != ".") digit else input + digit
     }
 
     fun appendDecimal() {
-        if (!allowDecimal || input.contains('.')) return
+        if (!allowDecimal || input.contains(".")) return
         input = if (input.isEmpty()) "0." else "$input."
     }
 
@@ -203,13 +197,13 @@ fun WearNumericKeypadScreen(
         }
     }
 
-    val displayText = if (input.isEmpty()) "0 $suffix" else "$input $suffix"
+    val isValid = (input.toDoubleOrNull() ?: 0.0) > 0.0
 
     ScreenScaffold {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = 22.dp),
+                .padding(top = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
@@ -218,91 +212,105 @@ fun WearNumericKeypadScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
-                Text(
-                    text = displayText,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
+            Text(
+                text = if (input.isEmpty()) {
+                    title
+                } else if (suffix.isNotEmpty()) {
+                    "$input $suffix"
+                } else {
+                    input
+                },
+                style = if (input.isEmpty()) {
+                    MaterialTheme.typography.labelMedium
+                } else {
+                    MaterialTheme.typography.titleMedium
+                },
+                color = if (input.isEmpty()) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
 
-                KeypadRow(
-                    keys = listOf("1", "2", "3"),
-                    onKeyClick = ::appendDigit,
-                    modifier = Modifier.weight(1f),
-                )
-                KeypadRow(
-                    keys = listOf("4", "5", "6"),
-                    onKeyClick = ::appendDigit,
-                    modifier = Modifier.weight(1f),
-                )
-                KeypadRow(
-                    keys = listOf("7", "8", "9"),
-                    onKeyClick = ::appendDigit,
-                    modifier = Modifier.weight(1f),
-                )
+            KeypadRow(
+                keys = listOf("1", "2", "3"),
+                onKeyClick = ::appendDigit,
+                modifier = Modifier.weight(1f),
+            )
+            KeypadRow(
+                keys = listOf("4", "5", "6"),
+                onKeyClick = ::appendDigit,
+                modifier = Modifier.weight(1f),
+            )
+            KeypadRow(
+                keys = listOf("7", "8", "9"),
+                onKeyClick = ::appendDigit,
+                modifier = Modifier.weight(1f),
+            )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (allowDecimal) {
-                        TextButton(
-                            onClick = ::appendDecimal,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(26.dp),
-                            colors = TextButtonDefaults.filledTonalTextButtonColors(),
-                        ) {
-                            Text(text = ".", style = MaterialTheme.typography.labelLarge)
-                        }
-                    } else {
-                        TextButton(
-                            onClick = { keyboardInput.launch(label = title, allowEmojis = false) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(26.dp),
-                            colors = TextButtonDefaults.filledTonalTextButtonColors(),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Keyboard,
-                                contentDescription = stringResource(R.string.keyboard_input),
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (allowDecimal) {
                     TextButton(
-                        onClick = { appendDigit("0") },
+                        onClick = ::appendDecimal,
                         modifier = Modifier
                             .weight(1f)
                             .height(26.dp),
                         colors = TextButtonDefaults.filledTonalTextButtonColors(),
                     ) {
-                        Text(text = "0", style = MaterialTheme.typography.labelLarge)
+                        Text(text = ".", style = MaterialTheme.typography.labelLarge)
                     }
-
+                } else {
                     TextButton(
-                        onClick = ::backspace,
-                        onLongClick = { input = "" },
+                        onClick = { keyboardInput.launch(label = title, allowEmojis = false) },
                         modifier = Modifier
                             .weight(1f)
                             .height(26.dp),
                         colors = TextButtonDefaults.filledTonalTextButtonColors(),
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Backspace,
-                            contentDescription = stringResource(R.string.cancel),
-                            modifier = Modifier.size(15.dp),
+                            imageVector = Icons.Default.Keyboard,
+                            contentDescription = stringResource(R.string.keyboard_input),
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
+
+                TextButton(
+                    onClick = { appendDigit("0") },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(26.dp),
+                    colors = TextButtonDefaults.filledTonalTextButtonColors(),
+                ) {
+                    Text(text = "0", style = MaterialTheme.typography.labelLarge)
+                }
+
+                TextButton(
+                    onClick = ::backspace,
+                    onLongClick = { input = "" },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(26.dp),
+                    colors = TextButtonDefaults.filledTonalTextButtonColors(),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Backspace,
+                        contentDescription = stringResource(R.string.cancel),
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            }
             }
 
             EdgeButton(

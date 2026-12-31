@@ -4,24 +4,34 @@
 
     <!-- Navigation & sections -->
     <string name="budgeting">Budgeting</string>
+    <string name="calendar">Calendar</string>
     <string name="poop_tracker">Poop Tracker</string>
     <string name="chr_usage">Toyota C-HR</string>
 
     <!-- Sync status -->
-    <string name="sync_connected">Phone connected</string>
+    <string name="sync_connected">Connected</string>
     <string name="sync_pending">%1$d pending</string>
     <string name="sync_now">Sync</string>
     <string name="sync_syncing">Syncing…</string>
-    <string name="sync_never">Waiting for phone</string>
-    <string name="sync_updated_at">Updated %1$s</string>
+    <string name="sync_never">Not synced</string>
     <string name="saved_synced">Saved &amp; synced</string>
     <string name="saved_offline">Saved locally</string>
     <string name="save_failed">Save failed</string>
 
+    <!-- Shared -->
+    <string name="recent">Recent</string>
+    <string name="today">Today</string>
+    <string name="date">Date</string>
+    <string name="time">Time</string>
+    <string name="save">Save</string>
+    <string name="done">Done</string>
+    <string name="cancel">Cancel</string>
+    <string name="keyboard_input">Keyboard</string>
+
     <!-- Budgeting -->
     <string name="monthly_net">Monthly net</string>
-    <string name="expenses">Expenses</string>
-    <string name="month_payments">This month\'s payments</string>
+    <string name="income_short">In %1$s</string>
+    <string name="expenses_short">Out %1$s</string>
     <string name="no_payments_recorded">No payments yet</string>
     <string name="add_expense">Add expense</string>
     <string name="amount">Amount</string>
@@ -29,12 +39,6 @@
     <string name="description">Description</string>
     <string name="tap_to_type">Tap to type</string>
     <string name="category">Category</string>
-    <string name="date">Date</string>
-    <string name="today">Today</string>
-    <string name="save">Save</string>
-    <string name="done">Done</string>
-    <string name="cancel">Cancel</string>
-    <string name="keyboard_input">Keyboard</string>
 
     <!-- Expense description quick suggestions -->
     <string-array name="expense_suggestions">
@@ -63,23 +67,22 @@
 
     <!-- Poop Tracker -->
     <string name="poop_this_month">This month</string>
-    <string name="poop_this_year">This year</string>
-    <string name="poop_good_pct">%1$d%% good</string>
     <string name="poop_good">Good</string>
     <string name="poop_bad">Bad</string>
-    <string name="poop_recent">Recent logs</string>
     <string name="poop_empty">No logs yet</string>
     <string name="add_poop">Log poop</string>
-    <string name="add_poop_short">+ Poop</string>
-    <string name="time">Time</string>
 
     <!-- Toyota C-HR -->
     <string name="chr_latest_km">Latest km</string>
-    <string name="chr_expected_km">Expected</string>
-    <string name="chr_vs_plan">vs Plan</string>
+    <string name="chr_expected_km">Expected %1$s</string>
     <string name="chr_week_label">Week %1$d · %2$s</string>
-    <string name="chr_next_week">Next week to log</string>
+    <string name="chr_next_week">Next: Week %1$d</string>
     <string name="chr_log_km">Log km</string>
     <string name="chr_enter_km">Enter odometer km</string>
-    <string name="chr_no_data">No odometer data</string>
+    <string name="chr_no_data">No data</string>
+    <!-- Calendar -->
+    <string name="calendar_upcoming">Upcoming</string>
+    <string name="calendar_all_day">All day</string>
+    <string name="calendar_free_today">Free today</string>
+    <string name="calendar_empty">No upcoming events</string>
 </resources>

@@ -34,8 +34,28 @@ data class WearSyncSnapshot(
     val budget: BudgetSnapshot = BudgetSnapshot(),
     val poopTracker: PoopSnapshot = PoopSnapshot(),
     val chrUsage: ChrSnapshot = ChrSnapshot(),
+    val calendar: CalendarSnapshot = CalendarSnapshot(),
     val fabColorArgb: Int? = null,
     val sabColorArgb: Int? = null,
+)
+
+@Serializable
+data class CalendarSnapshot(
+    val todaySummary: String = "",
+    val todayCount: Int = 0,
+    val upcomingItems: List<CalendarItemDto> = emptyList(),
+)
+
+@Serializable
+data class CalendarItemDto(
+    val id: String,
+    val dateLabel: String,
+    val isToday: Boolean = false,
+    val title: String,
+    val timeRange: String = "",
+    val colorArgb: Int? = null,
+    val isShift: Boolean = false,
+    val badge: String = "",
 )
 
 @Serializable

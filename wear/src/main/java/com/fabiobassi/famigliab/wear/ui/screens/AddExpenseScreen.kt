@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Euro
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.runtime.Composable
@@ -51,6 +50,7 @@ import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.fabiobassi.famigliab.wear.R
 import com.fabiobassi.famigliab.wear.theme.FamigliABWearTheme
 import com.fabiobassi.famigliab.wear.ui.AllExpenseCategories
@@ -72,6 +72,9 @@ private enum class ExpenseStep {
     DATE_PICKER,
 }
 
+/**
+ * Streamlined Material 3 expense entry form for Wear OS.
+ */
 @Composable
 fun AddExpenseScreen(
     onSave: (amount: Double, description: String, category: String, paidBy: String, dateMillis: Long) -> Unit,
@@ -89,12 +92,6 @@ fun AddExpenseScreen(
 
     val descriptionInput = rememberRemoteTextInput { typed ->
         description = typed
-    }
-    val amountKeyboardInput = rememberRemoteTextInput { typed ->
-        val parsed = typed.replace(",", ".").filter { it.isDigit() || it == '.' }
-        if ((parsed.toDoubleOrNull() ?: 0.0) > 0.0) {
-            amountText = parsed
-        }
     }
 
     when (step) {
@@ -114,8 +111,8 @@ fun AddExpenseScreen(
         ExpenseStep.CATEGORY_PICKER -> {
             CategoryPickerScreen(
                 selectedCategory = category,
-                onSelect = { chosen ->
-                    category = chosen
+                onSelect = { picked ->
+                    category = picked
                     step = ExpenseStep.FORM
                 },
             )
@@ -134,10 +131,9 @@ fun AddExpenseScreen(
         ExpenseStep.FORM -> {
             val listState = rememberTransformingLazyColumnState()
             val transformationSpec = rememberTransformationSpec()
-            val amountValue = amountText.toDoubleOrNull() ?: 0.0
-            val canSave = amountValue > 0.0
+            val parsedAmount = amountText.replace(",", ".").toDoubleOrNull() ?: 0.0
+            val canSave = parsedAmount > 0.0
             val dateFormatter = remember { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM) }
-            val fallbackCategoryLabel = categoryDisplayName(category)
 
             ScreenScaffold(
                 scrollState = listState,
@@ -150,18 +146,11 @@ fun AddExpenseScreen(
                     EdgeButton(
                         onClick = {
                             if (canSave) {
-                                val dateMillis = selectedDate
-                                    .atTime(12, 0)
-                                    .atZone(ZoneId.systemDefault())
+                                val millis = selectedDate
+                                    .atStartOfDay(ZoneId.systemDefault())
                                     .toInstant()
                                     .toEpochMilli()
-                                onSave(
-                                    amountValue,
-                                    description.ifBlank { fallbackCategoryLabel },
-                                    category,
-                                    paidBy,
-                                    dateMillis,
-                                )
+                                onSave(parsedAmount, description, category, paidBy, millis)
                             }
                         },
                         enabled = canSave,
@@ -182,7 +171,11 @@ fun AddExpenseScreen(
                                 contentDescription = null,
                                 modifier = Modifier.size(CompactButtonDefaults.SmallIconSize),
                             )
-                            Text(text = stringResource(R.string.save))
+                            Text(
+                                text = stringResource(R.string.save),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 },
@@ -192,7 +185,7 @@ fun AddExpenseScreen(
                     contentPadding = contentPadding,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    item {
+                    item(key = "header", contentType = "header") {
                         ListHeader(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -211,50 +204,94 @@ fun AddExpenseScreen(
                         }
                     }
 
-                    // 1. Amount (keypad)
-                    item {
-                        Button(
-                            onClick = { step = ExpenseStep.AMOUNT_KEYPAD },
-                            onLongClick = {
-                                amountKeyboardInput.launch(
-                                    label = amountPrompt,
-                                    allowEmojis = false,
-                                )
-                            },
+                    // Amount (primary required field)
+                    item(key = "amount", contentType = "field_button") {
+                        val amountLabel = if (parsedAmount > 0.0) {
+                            formatEuroInput(parsedAmount)
+                        } else {
+                            stringResource(R.string.enter_amount)
+                        }
+                        if (parsedAmount > 0.0) {
+                            Button(
+                                onClick = { step = ExpenseStep.AMOUNT_KEYPAD },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .transformedHeight(this, transformationSpec)
+                                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                                transformation = SurfaceTransformation(transformationSpec),
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Euro,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                                    )
+                                },
+                                label = { Text(amountLabel, maxLines = 1) },
+                                secondaryLabel = { Text(stringResource(R.string.amount), maxLines = 1) },
+                            )
+                        } else {
+                            FilledTonalButton(
+                                onClick = { step = ExpenseStep.AMOUNT_KEYPAD },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .transformedHeight(this, transformationSpec)
+                                    .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                                transformation = SurfaceTransformation(transformationSpec),
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Default.Euro,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                                    )
+                                },
+                                label = { Text(amountLabel, maxLines = 1) },
+                                secondaryLabel = { Text(stringResource(R.string.amount), maxLines = 1) },
+                            )
+                        }
+                    }
+
+                    // Paid by (Fab / Sab)
+                    item(key = "person", contentType = "person_group") {
+                        PersonSelectorGroup(
+                            selectedPerson = paidBy,
+                            onSelect = { paidBy = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .transformedHeight(this, transformationSpec)
+                                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
+                        )
+                    }
+
+                    // Category
+                    item(key = "category", contentType = "field_button") {
+                        FilledTonalButton(
+                            onClick = { step = ExpenseStep.CATEGORY_PICKER },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .transformedHeight(this, transformationSpec)
                                 .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
                             transformation = SurfaceTransformation(transformationSpec),
                             icon = {
-                                Icon(
-                                    imageVector = Icons.Default.Euro,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(categoryColor(category)),
                                 )
                             },
                             label = {
                                 Text(
-                                    text = if (amountValue > 0.0) {
-                                        formatEuroInput(amountValue)
-                                    } else {
-                                        stringResource(R.string.enter_amount)
-                                    },
+                                    text = categoryDisplayName(category),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             },
-                            secondaryLabel = {
-                                Text(
-                                    text = stringResource(R.string.amount),
-                                    maxLines = 1,
-                                )
-                            },
+                            secondaryLabel = { Text(stringResource(R.string.category), maxLines = 1) },
                         )
                     }
 
-                    // 2. Description (native Wear OS on-display keyboard / voice + quick suggestions)
-                    item {
+                    // Description (optional voice / keyboard / suggestions)
+                    item(key = "description", contentType = "field_button") {
                         FilledTonalButton(
                             onClick = {
                                 descriptionInput.launch(
@@ -281,61 +318,12 @@ fun AddExpenseScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             },
-                            secondaryLabel = {
-                                Text(
-                                    text = stringResource(R.string.description),
-                                    maxLines = 1,
-                                )
-                            },
+                            secondaryLabel = { Text(stringResource(R.string.description), maxLines = 1) },
                         )
                     }
 
-                    // 3. Category picker
-                    item {
-                        FilledTonalButton(
-                            onClick = { step = ExpenseStep.CATEGORY_PICKER },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .transformedHeight(this, transformationSpec)
-                                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
-                            transformation = SurfaceTransformation(transformationSpec),
-                            icon = {
-                                Box(
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .clip(CircleShape)
-                                        .background(categoryColor(category)),
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = categoryDisplayName(category),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            secondaryLabel = {
-                                Text(
-                                    text = stringResource(R.string.category),
-                                    maxLines = 1,
-                                )
-                            },
-                        )
-                    }
-
-                    // 4. Paid by (Fab / Sab expressive ButtonGroup)
-                    item {
-                        PersonSelectorGroup(
-                            selectedPerson = paidBy,
-                            onSelect = { paidBy = it },
-                            modifier = Modifier
-                                .transformedHeight(this, transformationSpec)
-                                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
-                        )
-                    }
-
-                    // 5. Date picker
-                    item {
+                    // Date (defaults to Today)
+                    item(key = "date", contentType = "field_button") {
                         FilledTonalButton(
                             onClick = { step = ExpenseStep.DATE_PICKER },
                             modifier = Modifier
@@ -360,43 +348,7 @@ fun AddExpenseScreen(
                                     maxLines = 1,
                                 )
                             },
-                            secondaryLabel = {
-                                Text(
-                                    text = stringResource(R.string.date),
-                                    maxLines = 1,
-                                )
-                            },
-                        )
-                    }
-
-                    // Optional direct keyboard entry for amount
-                    item {
-                        FilledTonalButton(
-                            onClick = {
-                                amountKeyboardInput.launch(
-                                    label = amountPrompt,
-                                    allowEmojis = false,
-                                )
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .transformedHeight(this, transformationSpec)
-                                .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
-                            transformation = SurfaceTransformation(transformationSpec),
-                            icon = {
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = "${stringResource(R.string.amount)} (${stringResource(R.string.keyboard_input)})",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
+                            secondaryLabel = { Text(stringResource(R.string.date), maxLines = 1) },
                         )
                     }
                 }
@@ -426,7 +378,7 @@ private fun CategoryPickerScreen(
             contentPadding = contentPadding,
             modifier = Modifier.fillMaxSize(),
         ) {
-            item {
+            item(key = "header", contentType = "header") {
                 ListHeader(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -490,6 +442,7 @@ private fun CategoryPickerScreen(
 }
 
 @WearPreviewDevices
+@WearPreviewFontScales
 @Composable
 private fun AddExpenseScreenPreview() {
     FamigliABWearTheme(useDynamicColor = false) {

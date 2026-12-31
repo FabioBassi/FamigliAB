@@ -51,6 +51,7 @@ import androidx.wear.compose.material3.TimePickerType
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.fabiobassi.famigliab.wear.R
 import com.fabiobassi.famigliab.wear.theme.FamigliABWearTheme
 import com.fabiobassi.famigliab.wear.ui.components.PersonSelectorGroup
@@ -64,6 +65,10 @@ private enum class PoopStep {
     TIME_PICKER,
 }
 
+/**
+ * Fast Material 3 poop log screen: Person + Quality toggles at the top,
+ * optional Time & Date overrides below, and a bottom Save EdgeButton.
+ */
 @Composable
 fun AddPoopScreen(
     onSave: (date: String, hour: String, quality: String, person: String) -> Unit,
@@ -137,7 +142,11 @@ fun AddPoopScreen(
                                 contentDescription = null,
                                 modifier = Modifier.size(CompactButtonDefaults.SmallIconSize),
                             )
-                            Text(text = stringResource(R.string.save))
+                            Text(
+                                text = stringResource(R.string.save),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 },
@@ -147,7 +156,7 @@ fun AddPoopScreen(
                     contentPadding = contentPadding,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    item {
+                    item(key = "header", contentType = "header") {
                         ListHeader(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -158,23 +167,28 @@ fun AddPoopScreen(
                                 ),
                             transformation = SurfaceTransformation(transformationSpec),
                         ) {
-                            Text(text = stringResource(R.string.add_poop))
+                            Text(
+                                text = stringResource(R.string.add_poop),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
 
-                    // Person selector
-                    item {
+                    // Person selector (Fab / Sab)
+                    item(key = "person", contentType = "person_group") {
                         PersonSelectorGroup(
                             selectedPerson = person,
                             onSelect = { person = it },
                             modifier = Modifier
+                                .fillMaxWidth()
                                 .transformedHeight(this, transformationSpec)
                                 .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
                         )
                     }
 
                     // Quality selector (Good / Bad)
-                    item {
+                    item(key = "quality", contentType = "quality_group") {
                         val goodInteraction = remember { MutableInteractionSource() }
                         val badInteraction = remember { MutableInteractionSource() }
 
@@ -186,14 +200,14 @@ fun AddPoopScreen(
                         ) {
                             val goodContent: @Composable () -> Unit = {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.SentimentSatisfied,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(CompactButtonDefaults.SmallIconSize),
                                     )
                                     Spacer(Modifier.width(3.dp))
                                     Text(
@@ -203,17 +217,16 @@ fun AddPoopScreen(
                                     )
                                 }
                             }
-
                             val badContent: @Composable () -> Unit = {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.Center,
                                     verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.SentimentDissatisfied,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(CompactButtonDefaults.SmallIconSize),
                                     )
                                     Spacer(Modifier.width(3.dp))
                                     Text(
@@ -254,8 +267,8 @@ fun AddPoopScreen(
                         }
                     }
 
-                    // Time picker button
-                    item {
+                    // Time (defaults to now)
+                    item(key = "time", contentType = "field_button") {
                         FilledTonalButton(
                             onClick = { step = PoopStep.TIME_PICKER },
                             modifier = Modifier
@@ -270,13 +283,13 @@ fun AddPoopScreen(
                                     modifier = Modifier.size(ButtonDefaults.IconSize),
                                 )
                             },
-                            label = { Text(time.format(csvTimeFormatter)) },
-                            secondaryLabel = { Text(stringResource(R.string.time)) },
+                            label = { Text(time.format(csvTimeFormatter), maxLines = 1) },
+                            secondaryLabel = { Text(stringResource(R.string.time), maxLines = 1) },
                         )
                     }
 
-                    // Date picker button
-                    item {
+                    // Date (defaults to today)
+                    item(key = "date", contentType = "field_button") {
                         FilledTonalButton(
                             onClick = { step = PoopStep.DATE_PICKER },
                             modifier = Modifier
@@ -298,9 +311,10 @@ fun AddPoopScreen(
                                     } else {
                                         date.format(csvDateFormatter)
                                     },
+                                    maxLines = 1,
                                 )
                             },
-                            secondaryLabel = { Text(stringResource(R.string.date)) },
+                            secondaryLabel = { Text(stringResource(R.string.date), maxLines = 1) },
                         )
                     }
                 }
@@ -310,6 +324,7 @@ fun AddPoopScreen(
 }
 
 @WearPreviewDevices
+@WearPreviewFontScales
 @Composable
 private fun AddPoopScreenPreview() {
     FamigliABWearTheme(useDynamicColor = false) {

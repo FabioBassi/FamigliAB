@@ -16,6 +16,9 @@ data object PoopTrackerRoute : NavKey
 data object ChrUsageRoute : NavKey
 
 @Serializable
+data object CalendarRoute : NavKey
+
+@Serializable
 data object AddExpenseRoute : NavKey
 
 @Serializable

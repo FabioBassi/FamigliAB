@@ -11,6 +11,7 @@ import com.fabiobassi.famigliab.wearsync.WearSyncJson
 import com.fabiobassi.famigliab.wearsync.WearSyncSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -28,8 +29,9 @@ class WearLocalStore(private val context: Context) {
     private val pendingActionsKey = stringPreferencesKey("pending_actions_json")
 
     val snapshotFlow: Flow<WearSyncSnapshot> = context.wearDataStore.data
-        .map { prefs ->
-            val raw = prefs[snapshotKey]
+        .map { prefs -> prefs[snapshotKey] }
+        .distinctUntilChanged()
+        .map { raw ->
             if (raw.isNullOrBlank()) {
                 WearSyncSnapshot()
             } else {
@@ -40,8 +42,9 @@ class WearLocalStore(private val context: Context) {
         .flowOn(Dispatchers.Default)
 
     val pendingActionsFlow: Flow<List<PendingWearAction>> = context.wearDataStore.data
-        .map { prefs ->
-            val raw = prefs[pendingActionsKey]
+        .map { prefs -> prefs[pendingActionsKey] }
+        .distinctUntilChanged()
+        .map { raw ->
             if (raw.isNullOrBlank()) {
                 emptyList()
             } else {
@@ -51,11 +54,23 @@ class WearLocalStore(private val context: Context) {
         }
         .flowOn(Dispatchers.Default)
 
-    suspend fun saveSnapshot(snapshot: WearSyncSnapshot) = withContext(Dispatchers.IO) {
-        val json = WearSyncJson.encodeToString(snapshot)
+    /**
+     * Persists raw snapshot JSON only if it actually changed, avoiding redundant
+     * DataStore disk writes and downstream JSON re-decoding.
+     */
+    suspend fun saveSnapshotJson(rawJson: String): Boolean = withContext(Dispatchers.IO) {
+        var changed = false
         context.wearDataStore.edit { prefs ->
-            prefs[snapshotKey] = json
+            if (prefs[snapshotKey] != rawJson) {
+                prefs[snapshotKey] = rawJson
+                changed = true
+            }
         }
+        changed
+    }
+
+    suspend fun saveSnapshot(snapshot: WearSyncSnapshot) {
+        saveSnapshotJson(WearSyncJson.encodeToString(snapshot))
     }
 
     suspend fun enqueueAction(action: PendingWearAction) = withContext(Dispatchers.IO) {

@@ -15,10 +15,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,18 +55,23 @@ import com.fabiobassi.famigliab.wear.theme.WearPositiveColor
 import com.fabiobassi.famigliab.wear.ui.categoryColor
 import com.fabiobassi.famigliab.wear.ui.categoryDisplayName
 
+private const val MAX_RECENT_PAYMENTS = 3
+
+/**
+ * Distilled Budgeting view: monthly net hero card, up to 3 most recent payments,
+ * and an EdgeButton to quickly record a new expense.
+ */
 @Composable
 fun BudgetingScreen(
     monthHeader: String,
     budget: BudgetUiState,
-    fabColor: Color?,
-    sabColor: Color?,
     onAddExpense: () -> Unit,
 ) {
     val listState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
-    val resolvedFabColor = fabColor ?: MaterialTheme.colorScheme.primary
-    val resolvedSabColor = sabColor ?: MaterialTheme.colorScheme.tertiary
+    val recentPayments = remember(budget.payments) {
+        budget.payments.take(MAX_RECENT_PAYMENTS)
+    }
 
     ScreenScaffold(
         scrollState = listState,
@@ -120,24 +125,14 @@ fun BudgetingScreen(
                         ),
                     transformation = SurfaceTransformation(transformationSpec),
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            text = stringResource(R.string.budgeting),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (monthHeader.isNotEmpty()) {
-                            Text(
-                                text = monthHeader,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
+                    Text(
+                        text = monthHeader.ifBlank { stringResource(R.string.budgeting) },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
 
-            // Generic income / expense summary card (pre-computed on phone)
             item(key = "summary", contentType = "summary_card") {
                 TitleCard(
                     modifier = Modifier
@@ -149,16 +144,19 @@ fun BudgetingScreen(
                         Text(
                             text = budget.netFormatted,
                             style = MaterialTheme.typography.titleLarge,
-                            color = if (budget.isNetPositive) WearPositiveColor else MaterialTheme.colorScheme.error,
+                            color = if (budget.isNetPositive) {
+                                WearPositiveColor
+                            } else {
+                                MaterialTheme.colorScheme.error
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     },
-                    time = {
+                    subtitle = {
                         Text(
                             text = stringResource(R.string.monthly_net),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                 ) {
@@ -172,47 +170,24 @@ fun BudgetingScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "↑ ${budget.incomeCompact}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = WearPositiveColor,
+                                text = stringResource(R.string.income_short, budget.incomeCompact),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                             )
                             Text(
-                                text = "↓ ${budget.expensesCompact}",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.error,
+                                text = stringResource(R.string.expenses_short, budget.expensesCompact),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1,
                             )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            PersonDotAmount("Fab", budget.fabExpensesCompact, resolvedFabColor)
-                            PersonDotAmount("Sab", budget.sabExpensesCompact, resolvedSabColor)
                         }
                     }
                 }
             }
 
-            // Current month payments list
-            item(key = "payments_header", contentType = "subheader") {
-                ListSubHeader(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .transformedHeight(this, transformationSpec)
-                        .minimumVerticalContentPadding(
-                            ListHeaderDefaults.minimumTopListContentPadding,
-                            ListHeaderDefaults.minimumBottomListContentPadding,
-                        ),
-                    transformation = SurfaceTransformation(transformationSpec),
-                ) {
-                    Text(stringResource(R.string.month_payments))
-                }
-            }
-
-            if (budget.payments.isEmpty()) {
-                item(key = "empty_payments", contentType = "empty") {
+            if (recentPayments.isEmpty()) {
+                item(key = "empty", contentType = "empty") {
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -228,12 +203,27 @@ fun BudgetingScreen(
                     }
                 }
             } else {
+                item(key = "recent_header", contentType = "subheader") {
+                    ListSubHeader(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec)
+                            .minimumVerticalContentPadding(
+                                ListHeaderDefaults.minimumTopListContentPadding,
+                                ListHeaderDefaults.minimumBottomListContentPadding,
+                            ),
+                        transformation = SurfaceTransformation(transformationSpec),
+                    ) {
+                        Text(stringResource(R.string.recent))
+                    }
+                }
+
                 items(
-                    items = budget.payments,
+                    items = recentPayments,
                     key = { it.id },
                     contentType = { "payment_card" },
                 ) { payment ->
-                    PaymentCardItem(
+                    RecentPaymentCard(
                         payment = payment,
                         transformation = SurfaceTransformation(transformationSpec),
                         modifier = Modifier
@@ -248,7 +238,7 @@ fun BudgetingScreen(
 }
 
 @Composable
-private fun PaymentCardItem(
+private fun RecentPaymentCard(
     payment: PaymentUiItem,
     transformation: SurfaceTransformation,
     modifier: Modifier = Modifier,
@@ -266,67 +256,30 @@ private fun PaymentCardItem(
         },
         time = {
             Text(
-                text = payment.dateFormatted,
+                text = payment.amountFormatted,
+                color = MaterialTheme.colorScheme.primary,
                 maxLines = 1,
             )
         },
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(categoryColor(payment.category)),
-                )
-                Text(
-                    text = "${payment.paidByLabel} · $categoryName",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(categoryColor(payment.category)),
+            )
             Text(
-                text = payment.amountFormatted,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                text = "${payment.paidByLabel} · ${payment.dateFormatted}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
-    }
-}
-
-@Composable
-private fun PersonDotAmount(
-    label: String,
-    amountFormatted: String,
-    dotColor: Color,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(dotColor),
-        )
-        Text(
-            text = "$label $amountFormatted",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
     }
 }
 
@@ -339,20 +292,16 @@ private fun BudgetingScreenPreview() {
             BudgetingScreen(
                 monthHeader = "Dec 2026",
                 budget = BudgetUiState(
-                    netFormatted = "+2549.50 €",
+                    netFormatted = "+2,549.50 €",
                     isNetPositive = true,
                     incomeCompact = "4.2k€",
                     expensesCompact = "1.7k€",
-                    fabExpensesCompact = "980.25€",
-                    sabExpensesCompact = "670.25€",
                     spendRatio = 0.39f,
                     payments = listOf(
                         PaymentUiItem("1", "Esselunga", "30 Dec", "64.20 €", "Fab", "CIBO"),
                         PaymentUiItem("2", "Pizzeria", "29 Dec", "38.00 €", "Sab", "RISTORAZIONE"),
                     ),
                 ),
-                fabColor = null,
-                sabColor = null,
                 onAddExpense = {},
             )
         }

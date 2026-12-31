@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberOverscrollEffect
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Event
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,11 +22,12 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AppScaffold
-import androidx.wear.compose.material3.Card
+import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.CompactButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.EdgeButtonSize
+import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.LinearProgressIndicator
 import androidx.wear.compose.material3.ListHeader
@@ -39,11 +41,16 @@ import androidx.wear.compose.material3.TitleCard
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.fabiobassi.famigliab.wear.ChrUiState
 import com.fabiobassi.famigliab.wear.R
 import com.fabiobassi.famigliab.wear.theme.FamigliABWearTheme
 import com.fabiobassi.famigliab.wear.theme.WearPositiveColor
 
+/**
+ * Distilled Toyota C-HR odometer view: latest km & plan delta hero card,
+ * optional next pending week action button, and an EdgeButton to log km.
+ */
 @Composable
 fun ChrUsageScreen(
     chr: ChrUiState,
@@ -137,7 +144,9 @@ fun ChrUsageScreen(
                                 maxLines = 1,
                             )
                         }
-                    } else null,
+                    } else {
+                        null
+                    },
                     subtitle = {
                         Text(
                             text = if (chr.latestWeek != null && chr.latestDate != null) {
@@ -155,7 +164,7 @@ fun ChrUsageScreen(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Text(
-                            text = "${stringResource(R.string.chr_expected_km)}: ${chr.expectedKmFormatted}",
+                            text = stringResource(R.string.chr_expected_km, chr.expectedKmFormatted),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -166,38 +175,39 @@ fun ChrUsageScreen(
             }
 
             if (chr.nextPendingWeek != null && chr.nextPendingDate != null) {
-                item(key = "next_week", contentType = "next_week_card") {
-                    Card(
+                item(key = "next_week", contentType = "next_week_button") {
+                    FilledTonalButton(
                         onClick = onLogKm,
                         modifier = Modifier
                             .fillMaxWidth()
                             .transformedHeight(this, transformationSpec)
-                            .minimumVerticalContentPadding(CardDefaults.minimumVerticalListContentPadding),
+                            .minimumVerticalContentPadding(ButtonDefaults.minimumVerticalListContentPadding),
                         transformation = SurfaceTransformation(transformationSpec),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = stringResource(R.string.chr_next_week),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.Event,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(ButtonDefaults.IconSize),
                             )
+                        },
+                        label = {
                             Text(
-                                text = stringResource(
-                                    R.string.chr_week_label,
-                                    chr.nextPendingWeek,
-                                    chr.nextPendingDate,
-                                ),
-                                style = MaterialTheme.typography.titleSmall,
+                                text = stringResource(R.string.chr_next_week, chr.nextPendingWeek),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            chr.nextPendingExpectedKmFormatted?.let { exp ->
-                                Text(
-                                    text = "${stringResource(R.string.chr_expected_km)}: $exp",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                    }
+                        },
+                        secondaryLabel = {
+                            Text(
+                                text = chr.nextPendingExpectedKmFormatted
+                                    ?.let { "${chr.nextPendingDate} · $it" }
+                                    ?: chr.nextPendingDate,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        },
+                    )
                 }
             }
         }
@@ -205,6 +215,7 @@ fun ChrUsageScreen(
 }
 
 @WearPreviewDevices
+@WearPreviewFontScales
 @Composable
 private fun ChrUsageScreenPreview() {
     FamigliABWearTheme(useDynamicColor = false) {

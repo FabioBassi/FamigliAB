@@ -64,10 +64,12 @@ fun FamigliABWearTheme(
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
-    val colorScheme = if (useDynamicColor) {
-        dynamicColorScheme(context) ?: FamigliABWearColorScheme
-    } else {
-        FamigliABWearColorScheme
+    val colorScheme = androidx.compose.runtime.remember(context, useDynamicColor) {
+        if (useDynamicColor) {
+            dynamicColorScheme(context) ?: FamigliABWearColorScheme
+        } else {
+            FamigliABWearColorScheme
+        }
     }
 
     MaterialTheme(

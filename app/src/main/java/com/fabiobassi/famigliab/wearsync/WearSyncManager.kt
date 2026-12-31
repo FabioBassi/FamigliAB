@@ -10,6 +10,8 @@ import com.fabiobassi.famigliab.data.Payment
 import com.fabiobassi.famigliab.data.Person
 import com.fabiobassi.famigliab.data.PoopEntry
 import com.fabiobassi.famigliab.data.SettingsDataStore
+import com.fabiobassi.famigliab.data.calendar.GoogleCalendarBridge
+import com.fabiobassi.famigliab.data.calendar.PersonalCalendarRepository
 import com.fabiobassi.famigliab.data.populateFile
 import com.fabiobassi.famigliab.file.CsvFileManager
 import com.fabiobassi.famigliab.file.CsvFileType
@@ -112,6 +114,7 @@ object WearSyncManager {
 
         val currentMonthPayments = payments
             .sortedByDescending { it.date.time }
+            .take(5)
             .map { payment ->
                 PaymentDto(
                     id = payment.id,
@@ -166,7 +169,7 @@ object WearSyncManager {
             yearTotal = yearPoops.size,
             goodQualityPercent = goodPct,
             goodQualityRatio = (goodPct / 100f).coerceIn(0f, 1f),
-            recentEntries = sortedPoops.take(15).mapIndexed { index, entry ->
+            recentEntries = sortedPoops.take(5).mapIndexed { index, entry ->
                 PoopEntryDto(
                     key = "${index}_${entry.date}_${entry.hour}_${entry.person.name}",
                     date = entry.date,
@@ -213,6 +216,8 @@ object WearSyncManager {
         val fabColorArgb = fabColorHex.takeIf { it.isNotBlank() }?.let { runCatching { it.toColorInt() }.getOrNull() }
         val sabColorArgb = sabColorHex.takeIf { it.isNotBlank() }?.let { runCatching { it.toColorInt() }.getOrNull() }
 
+        val calendarSnapshot = buildCalendarSnapshot(context = context, locale = locale)
+
         return WearSyncSnapshot(
             updatedAtMillis = nowMillis,
             updatedAtFormatted = syncTimeFormatter.format(now),
@@ -220,8 +225,115 @@ object WearSyncManager {
             budget = budgetSnapshot,
             poopTracker = poopSnapshot,
             chrUsage = chrSnapshot,
+            calendar = calendarSnapshot,
             fabColorArgb = fabColorArgb,
             sabColorArgb = sabColorArgb,
+        )
+    }
+
+    private suspend fun buildCalendarSnapshot(
+        context: Context,
+        locale: Locale,
+    ): CalendarSnapshot {
+        val today = LocalDate.now()
+        val endDate = today.plusDays(6)
+        val dayFormatter = DateTimeFormatter.ofPattern("EEE dd MMM", locale)
+        val calendarStore = PersonalCalendarRepository.getInstance(context).storeState.value
+
+        val excludedEventIds = buildSet {
+            calendarStore.assignedShifts.mapNotNullTo(this) { it.syncedGoogleEventId }
+            calendarStore.onCallShifts.flatMapTo(this) { it.syncedGoogleEventIds }
+        }
+
+        val deviceEvents = runCatching {
+            GoogleCalendarBridge.queryEventsInRange(
+                context = context,
+                startDate = today,
+                endDate = endDate,
+                hiddenCalendarIds = calendarStore.syncConfig.hiddenCalendarIds,
+                excludedSyncedEventIds = excludedEventIds,
+                targetSyncCalendarId = calendarStore.syncConfig.targetGoogleCalendarId,
+            )
+        }.getOrDefault(emptyList())
+
+        val items = mutableListOf<CalendarItemDto>()
+        var todayCount = 0
+
+        for (offset in 0L..6L) {
+            val day = today.plusDays(offset)
+            val dateIso = day.toString()
+            val isToday = offset == 0L
+            val dateLabel = day.format(dayFormatter).replaceFirstChar { it.titlecase(locale) }
+
+            val dayShifts = calendarStore.assignedShifts
+                .filter { it.dateIso == dateIso }
+                .sortedBy { it.startHour * 60 + it.startMinute }
+
+            for (shift in dayShifts) {
+                if (isToday) todayCount++
+                items += CalendarItemDto(
+                    id = "shift_${shift.id}",
+                    dateLabel = dateLabel,
+                    isToday = isToday,
+                    title = shift.name,
+                    timeRange = shift.formattedTimeRange(),
+                    colorArgb = runCatching { shift.colorHex.toColorInt() }.getOrNull(),
+                    isShift = true,
+                    badge = shift.shortCode,
+                )
+            }
+
+            val dayOnCalls = calendarStore.onCallShifts.filter { it.dateIso == dateIso }
+            for (onCall in dayOnCalls) {
+                if (isToday) todayCount++
+                val timeStr = onCall.intervals.firstOrNull()?.let {
+                    "${it.formattedStartTime()} – ${it.formattedEndTime()}"
+                } ?: ""
+                items += CalendarItemDto(
+                    id = "oncall_${onCall.id}",
+                    dateLabel = dateLabel,
+                    isToday = isToday,
+                    title = onCall.title.ifBlank { "On-call" },
+                    timeRange = timeStr,
+                    colorArgb = runCatching { onCall.colorHex.toColorInt() }.getOrNull(),
+                    isShift = true,
+                    badge = "OC",
+                )
+            }
+
+            val dayEvents = deviceEvents
+                .filter { it.occursOnDate(day) }
+                .sortedWith(compareBy<com.fabiobassi.famigliab.data.calendar.DeviceCalendarEvent> { !it.allDay }.thenBy { it.startMillis })
+
+            for (event in dayEvents) {
+                if (isToday) todayCount++
+                val timeStr = if (event.allDay) "" else event.formattedTimeForDate(day, "")
+                items += CalendarItemDto(
+                    id = "ev_${event.eventId}_$dateIso",
+                    dateLabel = dateLabel,
+                    isToday = isToday,
+                    title = event.title.ifBlank { event.calendarName },
+                    timeRange = timeStr,
+                    colorArgb = event.colorArgb,
+                    isShift = false,
+                )
+            }
+        }
+
+        val cappedItems = items.take(8)
+        val firstToday = cappedItems.firstOrNull { it.isToday }
+        val firstUpcoming = cappedItems.firstOrNull()
+        val todaySummary = when {
+            firstToday != null && firstToday.timeRange.isNotEmpty() -> "${firstToday.title} · ${firstToday.timeRange}"
+            firstToday != null -> firstToday.title
+            firstUpcoming != null -> "${firstUpcoming.dateLabel}: ${firstUpcoming.title}"
+            else -> ""
+        }
+
+        return CalendarSnapshot(
+            todaySummary = todaySummary,
+            todayCount = todayCount,
+            upcomingItems = cappedItems,
         )
     }
 

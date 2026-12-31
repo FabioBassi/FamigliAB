@@ -12,12 +12,13 @@ import com.fabiobassi.famigliab.wear.sync.WearSyncClient
 import com.fabiobassi.famigliab.wearsync.AddPaymentRequest
 import com.fabiobassi.famigliab.wearsync.AddPoopRequest
 import com.fabiobassi.famigliab.wearsync.BudgetSnapshot
+import com.fabiobassi.famigliab.wearsync.CalendarItemDto
+import com.fabiobassi.famigliab.wearsync.CalendarSnapshot
 import com.fabiobassi.famigliab.wearsync.ChrSnapshot
 import com.fabiobassi.famigliab.wearsync.PaymentDto
 import com.fabiobassi.famigliab.wearsync.PoopEntryDto
 import com.fabiobassi.famigliab.wearsync.PoopSnapshot
 import com.fabiobassi.famigliab.wearsync.UpdateChrKmRequest
-import com.fabiobassi.famigliab.wearsync.WearSyncJson
 import com.fabiobassi.famigliab.wearsync.WearSyncPaths
 import com.fabiobassi.famigliab.wearsync.WearSyncSnapshot
 import com.google.android.gms.wearable.CapabilityClient
@@ -29,10 +30,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import java.util.UUID
 
 sealed interface WearSyncFeedback {
@@ -100,6 +104,25 @@ data class ChrUiState(
 )
 
 @Immutable
+data class CalendarItemUi(
+    val id: String,
+    val dateLabel: String,
+    val isToday: Boolean,
+    val title: String,
+    val timeRange: String,
+    val color: Color?,
+    val isShift: Boolean,
+    val badge: String,
+)
+
+@Immutable
+data class CalendarUiState(
+    val todaySummary: String = "",
+    val todayCount: Int = 0,
+    val upcomingItems: List<CalendarItemUi> = emptyList(),
+)
+
+@Immutable
 data class WearUiState(
     val updatedAtMillis: Long = 0L,
     val updatedAtFormatted: String = "",
@@ -109,6 +132,7 @@ data class WearUiState(
     val budget: BudgetUiState = BudgetUiState(),
     val poopTracker: PoopUiState = PoopUiState(),
     val chrUsage: ChrUiState = ChrUiState(),
+    val calendar: CalendarUiState = CalendarUiState(),
     val isPhoneConnected: Boolean = false,
     val isSyncing: Boolean = false,
     val pendingCount: Int = 0,
@@ -125,21 +149,26 @@ class WearAppViewModel(application: Application) : AndroidViewModel(application)
     private val _isPhoneConnected = MutableStateFlow(false)
     private val _isSyncing = MutableStateFlow(false)
     private val _feedback = MutableStateFlow<WearSyncFeedback?>(null)
+    val feedback: StateFlow<WearSyncFeedback?> = _feedback.asStateFlow()
+
+    private val syncMutex = Mutex()
+    @Volatile
+    private var lastSyncTriggerMs = 0L
 
     val uiState: StateFlow<WearUiState> = combine(
         localStore.snapshotFlow,
         localStore.pendingActionsFlow,
         _isPhoneConnected,
         _isSyncing,
-        _feedback,
-    ) { snapshot, pending, connected, syncing, feedback ->
+    ) { snapshot, pending, connected, syncing ->
         snapshot.toUiState(
             isPhoneConnected = connected,
             isSyncing = syncing,
             pendingCount = pending.size,
-            feedback = feedback,
+            feedback = null,
         )
     }
+        .distinctUntilChanged()
         .flowOn(Dispatchers.Default)
         .stateIn(
             scope = viewModelScope,
@@ -162,12 +191,9 @@ class WearAppViewModel(application: Application) : AndroidViewModel(application)
         }
         val jsonPayload = rawJson ?: return@OnDataChangedListener
         viewModelScope.launch(Dispatchers.IO) {
-            runCatching { WearSyncJson.decodeFromString<WearSyncSnapshot>(jsonPayload) }
-                .onSuccess { snapshot ->
-                    localStore.saveSnapshot(snapshot)
-                    _isSyncing.value = false
-                }
-                .onFailure { Log.e(TAG, "Failed decoding snapshot update", it) }
+            runCatching { localStore.saveSnapshotJson(jsonPayload) }
+                .onSuccess { _isSyncing.value = false }
+                .onFailure { Log.e(TAG, "Failed saving snapshot update", it) }
         }
     }
 
@@ -175,13 +201,12 @@ class WearAppViewModel(application: Application) : AndroidViewModel(application)
         val connected = info.nodes.isNotEmpty()
         _isPhoneConnected.value = connected
         if (connected) {
-            syncNow()
+            refreshConnectionAndSync(force = false)
         }
     }
 
     init {
         registerWearListeners()
-        refreshConnectionAndSync()
     }
 
     private fun registerWearListeners() {
@@ -193,17 +218,26 @@ class WearAppViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun refreshConnectionAndSync() {
+    fun refreshConnectionAndSync(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastSyncTriggerMs < MIN_AUTO_SYNC_INTERVAL_MS) return
+        if (!syncMutex.tryLock()) return
+        lastSyncTriggerMs = now
+
         viewModelScope.launch(Dispatchers.IO) {
-            _isSyncing.value = true
-            val phoneNode = syncClient.findPhoneNodeId()
-            _isPhoneConnected.value = phoneNode != null
-            syncClient.requestSyncFromPhone()
-            _isSyncing.value = false
+            try {
+                _isSyncing.value = true
+                val phoneNode = syncClient.findPhoneNodeId()
+                _isPhoneConnected.value = phoneNode != null
+                syncClient.requestSyncFromPhone(phoneNode)
+            } finally {
+                _isSyncing.value = false
+                syncMutex.unlock()
+            }
         }
     }
 
-    fun syncNow() = refreshConnectionAndSync()
+    fun syncNow() = refreshConnectionAndSync(force = true)
 
     fun addExpense(
         amount: Double,
@@ -292,6 +326,7 @@ class WearAppViewModel(application: Application) : AndroidViewModel(application)
 
     companion object {
         private const val TAG = "WearAppViewModel"
+        private const val MIN_AUTO_SYNC_INTERVAL_MS = 5_000L
     }
 }
 
@@ -309,6 +344,7 @@ private fun WearSyncSnapshot.toUiState(
     budget = budget.toUiState(),
     poopTracker = poopTracker.toUiState(),
     chrUsage = chrUsage.toUiState(),
+    calendar = calendar.toUiState(),
     isPhoneConnected = isPhoneConnected,
     isSyncing = isSyncing,
     pendingCount = pendingCount,
@@ -366,4 +402,21 @@ private fun ChrSnapshot.toUiState(): ChrUiState = ChrUiState(
     nextPendingDate = nextPendingDate,
     nextPendingExpectedKmFormatted = nextPendingExpectedKmFormatted,
     initialInputKm = initialInputKm,
+)
+
+private fun CalendarSnapshot.toUiState(): CalendarUiState = CalendarUiState(
+    todaySummary = todaySummary,
+    todayCount = todayCount,
+    upcomingItems = upcomingItems.map(CalendarItemDto::toUiItem),
+)
+
+private fun CalendarItemDto.toUiItem(): CalendarItemUi = CalendarItemUi(
+    id = id,
+    dateLabel = dateLabel,
+    isToday = isToday,
+    title = title,
+    timeRange = timeRange,
+    color = colorArgb?.let { Color(it) },
+    isShift = isShift,
+    badge = badge,
 )

@@ -8,7 +8,6 @@ import com.fabiobassi.famigliab.wearsync.PendingWearAction
 import com.fabiobassi.famigliab.wearsync.UpdateChrKmRequest
 import com.fabiobassi.famigliab.wearsync.WearSyncJson
 import com.fabiobassi.famigliab.wearsync.WearSyncPaths
-import com.fabiobassi.famigliab.wearsync.WearSyncSnapshot
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.DataMapItem
 import com.google.android.gms.wearable.Wearable
@@ -55,31 +54,33 @@ class WearSyncClient(
     suspend fun pullCachedDataItem(): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             val items = dataClient.dataItems.await()
-            var updated = false
+            var latestJson: String? = null
             try {
                 for (item in items) {
                     if (item.uri.path == WearSyncPaths.DATA_SNAPSHOT_PATH) {
                         val json = DataMapItem.fromDataItem(item).dataMap
                             .getString(WearSyncPaths.KEY_SNAPSHOT_JSON)
                         if (!json.isNullOrBlank()) {
-                            val snapshot = WearSyncJson.decodeFromString<WearSyncSnapshot>(json)
-                            localStore.saveSnapshot(snapshot)
-                            updated = true
+                            latestJson = json
                         }
                     }
                 }
             } finally {
                 items.release()
             }
-            updated
+            if (latestJson != null) {
+                localStore.saveSnapshotJson(latestJson)
+            } else {
+                false
+            }
         }.onFailure { e ->
             Log.w(TAG, "Unable to read cached DataItems", e)
         }.getOrDefault(false)
     }
 
-    suspend fun flushPendingActions(): Int = withContext(Dispatchers.IO) {
-        val nodeId = findPhoneNodeId() ?: return@withContext 0
+    suspend fun flushPendingActions(nodeId: String): Int = withContext(Dispatchers.IO) {
         val pending = localStore.getPendingActions()
+        if (pending.isEmpty()) return@withContext 0
         var flushed = 0
         for (action in pending) {
             val sent = runCatching {
@@ -94,10 +95,10 @@ class WearSyncClient(
         flushed
     }
 
-    suspend fun requestSyncFromPhone(): Boolean = withContext(Dispatchers.IO) {
+    suspend fun requestSyncFromPhone(resolvedNodeId: String?): Boolean = withContext(Dispatchers.IO) {
         pullCachedDataItem()
-        flushPendingActions()
-        val nodeId = findPhoneNodeId() ?: return@withContext false
+        val nodeId = resolvedNodeId ?: return@withContext false
+        flushPendingActions(nodeId)
         runCatching {
             messageClient.sendMessage(nodeId, WearSyncPaths.MSG_REQUEST_SYNC, ByteArray(0)).await()
             true

@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.SentimentDissatisfied
 import androidx.compose.material.icons.filled.SentimentSatisfied
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalScrollCaptureInProgress
@@ -43,12 +44,19 @@ import androidx.wear.compose.material3.TitleCard
 import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.compose.ui.tooling.preview.WearPreviewDevices
+import androidx.wear.compose.ui.tooling.preview.WearPreviewFontScales
 import com.fabiobassi.famigliab.wear.PoopUiItem
 import com.fabiobassi.famigliab.wear.PoopUiState
 import com.fabiobassi.famigliab.wear.R
 import com.fabiobassi.famigliab.wear.theme.FamigliABWearTheme
 import com.fabiobassi.famigliab.wear.theme.WearPositiveColor
 
+private const val MAX_RECENT_LOGS = 3
+
+/**
+ * Distilled Poop Tracker view: monthly count & quality hero card,
+ * up to 3 most recent logs, and an EdgeButton to log a new entry.
+ */
 @Composable
 fun PoopTrackerScreen(
     poop: PoopUiState,
@@ -56,6 +64,9 @@ fun PoopTrackerScreen(
 ) {
     val listState = rememberTransformingLazyColumnState()
     val transformationSpec = rememberTransformationSpec()
+    val recentEntries = remember(poop.recentEntries) {
+        poop.recentEntries.take(MAX_RECENT_LOGS)
+    }
 
     ScreenScaffold(
         scrollState = listState,
@@ -126,15 +137,23 @@ fun PoopTrackerScreen(
                     transformation = SurfaceTransformation(transformationSpec),
                     title = {
                         Text(
-                            text = "${poop.monthTotal} · ${stringResource(R.string.poop_this_month)}",
+                            text = poop.monthTotal.toString(),
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.primary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    time = {
+                        Text(
+                            text = "${poop.goodQualityPercent}%",
+                            color = WearPositiveColor,
+                            maxLines = 1,
                         )
                     },
                     subtitle = {
                         Text(
-                            text = "Fab ${poop.monthFabCount}  ·  Sab ${poop.monthSabCount}",
-                            color = MaterialTheme.colorScheme.primary,
+                            text = stringResource(R.string.poop_this_month),
+                            maxLines = 1,
                         )
                     },
                 ) {
@@ -143,41 +162,17 @@ fun PoopTrackerScreen(
                             progress = { poop.goodQualityRatio },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.poop_good_pct, poop.goodQualityPercent),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = WearPositiveColor,
-                            )
-                            Text(
-                                text = "${stringResource(R.string.poop_this_year)}: ${poop.yearTotal}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Text(
+                            text = "Fab ${poop.monthFabCount} · Sab ${poop.monthSabCount}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
 
-            item(key = "recent_header", contentType = "subheader") {
-                ListSubHeader(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .transformedHeight(this, transformationSpec)
-                        .minimumVerticalContentPadding(
-                            ListHeaderDefaults.minimumTopListContentPadding,
-                            ListHeaderDefaults.minimumBottomListContentPadding,
-                        ),
-                    transformation = SurfaceTransformation(transformationSpec),
-                ) {
-                    Text(stringResource(R.string.poop_recent))
-                }
-            }
-
-            if (poop.recentEntries.isEmpty()) {
+            if (recentEntries.isEmpty()) {
                 item(key = "empty", contentType = "empty") {
                     Card(
                         modifier = Modifier
@@ -194,8 +189,23 @@ fun PoopTrackerScreen(
                     }
                 }
             } else {
+                item(key = "recent_header", contentType = "subheader") {
+                    ListSubHeader(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .transformedHeight(this, transformationSpec)
+                            .minimumVerticalContentPadding(
+                                ListHeaderDefaults.minimumTopListContentPadding,
+                                ListHeaderDefaults.minimumBottomListContentPadding,
+                            ),
+                        transformation = SurfaceTransformation(transformationSpec),
+                    ) {
+                        Text(stringResource(R.string.recent))
+                    }
+                }
+
                 items(
-                    items = poop.recentEntries,
+                    items = recentEntries,
                     key = { it.key },
                     contentType = { "poop_row" },
                 ) { entry ->
@@ -238,37 +248,29 @@ private fun PoopRowItem(
                     text = entry.date,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                Icon(
-                    imageVector = if (entry.isGood) {
-                        Icons.Default.SentimentSatisfied
-                    } else {
-                        Icons.Default.SentimentDissatisfied
-                    },
-                    contentDescription = null,
-                    tint = if (entry.isGood) WearPositiveColor else MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(18.dp),
-                )
-                Text(
-                    text = if (entry.isGood) {
-                        stringResource(R.string.poop_good)
-                    } else {
-                        stringResource(R.string.poop_bad)
-                    },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (entry.isGood) WearPositiveColor else MaterialTheme.colorScheme.error,
-                )
-            }
+            Icon(
+                imageVector = if (entry.isGood) {
+                    Icons.Default.SentimentSatisfied
+                } else {
+                    Icons.Default.SentimentDissatisfied
+                },
+                contentDescription = if (entry.isGood) {
+                    stringResource(R.string.poop_good)
+                } else {
+                    stringResource(R.string.poop_bad)
+                },
+                tint = if (entry.isGood) WearPositiveColor else MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
 
 @WearPreviewDevices
+@WearPreviewFontScales
 @Composable
 private fun PoopTrackerScreenPreview() {
     FamigliABWearTheme(useDynamicColor = false) {
@@ -278,7 +280,6 @@ private fun PoopTrackerScreenPreview() {
                     monthTotal = 43,
                     monthFabCount = 24,
                     monthSabCount = 19,
-                    yearTotal = 590,
                     goodQualityPercent = 88,
                     goodQualityRatio = 0.88f,
                     recentEntries = listOf(

@@ -2,6 +2,7 @@ package com.fabiobassi.famigliab.data.calendar
 
 import android.content.Context
 import com.fabiobassi.famigliab.R
+import com.fabiobassi.famigliab.wearsync.WearSyncManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -62,6 +63,7 @@ class PersonalCalendarRepository private constructor(context: Context) {
             getStorageFile().writeText(json.encodeToString(PersonalCalendarStoreData.serializer(), data))
         }
         _storeState.value = data
+        WearSyncManager.pushSnapshotAsync(appContext)
     }
 
     // --- Shift Templates (Supershift-style standard shifts) ---
