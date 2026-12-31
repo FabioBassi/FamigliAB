@@ -16,16 +16,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirlineSeatLegroomNormal
 import androidx.compose.material.icons.filled.Analytics
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +38,7 @@ import androidx.core.content.FileProvider
 import com.fabiobassi.famigliab.BuildConfig
 import com.fabiobassi.famigliab.R
 import com.fabiobassi.famigliab.data.SettingsDataStore
+import com.fabiobassi.famigliab.ui.components.AdaptiveTwoColumnBlock
 import com.fabiobassi.famigliab.ui.features.settings.dialogs.ColorSettingDialog
 import com.fabiobassi.famigliab.ui.features.settings.dialogs.ConfirmDeletePoopTrackerDataDialog
 import com.fabiobassi.famigliab.ui.features.settings.dialogs.ConfirmImportPoopEntriesDialog
@@ -69,7 +67,6 @@ fun SettingsScreen(
     var showDeleteAllBudgetingDataDialog by remember { mutableStateOf(false) }
     var showImportPoopEntriesDialog by remember { mutableStateOf(false) }
     var showDeletePoopTrackerCsvDialog by remember { mutableStateOf(false) }
-    var showDeleteDreamsCsvDialog by remember { mutableStateOf(false) }
     var showShareAppDataDialog by remember { mutableStateOf(false) }
 
     val errorSavingFileText: String = stringResource(R.string.error_saving_file)
@@ -140,91 +137,92 @@ fun SettingsScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(paddingValues),
-        contentPadding = PaddingValues(16.dp)
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
     ) {
         item {
-            SettingsSection(title = "General", icon = Icons.Default.Settings) {
-                PreferenceItem(
-                    title = "Set Fab color",
-                    icon = Icons.Default.ColorLens,
-                    onClick = {
-                        personToSetColorFor = "Fab"
-                        showColorSettingDialog = true
-                    },
-                    trailing = { ColorPreview(fabColor) }
-                )
-                PreferenceDivider()
-                PreferenceItem(
-                    title = "Set Sab color",
-                    icon = Icons.Default.ColorLens,
-                    onClick = {
-                        personToSetColorFor = "Sab"
-                        showColorSettingDialog = true
-                    },
-                    trailing = { ColorPreview(sabColor) }
-                )
-                PreferenceDivider()
-                PreferenceItem(
-                    title = stringResource(R.string.share_app_data_zip),
-                    icon = Icons.Default.Share,
-                    onClick = { showShareAppDataDialog = true }
-                )
-            }
+            AdaptiveTwoColumnBlock(
+                horizontalSpacing = 16.dp,
+                verticalSpacing = 4.dp,
+                leftContent = {
+                    SettingsSection(
+                        title = stringResource(R.string.settings_general),
+                        icon = Icons.Default.Settings
+                    ) {
+                        PreferenceItem(
+                            title = stringResource(R.string.settings_set_fab_color),
+                            icon = Icons.Default.ColorLens,
+                            onClick = {
+                                personToSetColorFor = "Fab"
+                                showColorSettingDialog = true
+                            },
+                            trailing = { ColorPreview(fabColor) }
+                        )
+                        PreferenceDivider()
+                        PreferenceItem(
+                            title = stringResource(R.string.settings_set_sab_color),
+                            icon = Icons.Default.ColorLens,
+                            onClick = {
+                                personToSetColorFor = "Sab"
+                                showColorSettingDialog = true
+                            },
+                            trailing = { ColorPreview(sabColor) }
+                        )
+                        PreferenceDivider()
+                        PreferenceItem(
+                            title = stringResource(R.string.share_app_data_zip),
+                            subtitle = stringResource(R.string.settings_backup_subtitle),
+                            icon = Icons.Default.Share,
+                            onClick = { showShareAppDataDialog = true }
+                        )
+                    }
+                },
+                rightContent = {
+                    SettingsSection(
+                        title = stringResource(R.string.budgeting),
+                        icon = Icons.Default.Analytics
+                    ) {
+                        PreferenceItem(
+                            title = stringResource(R.string.settings_import_payments),
+                            icon = Icons.Default.FileUpload,
+                            onClick = { showImportPaymentCsvDialog = true }
+                        )
+                        PreferenceDivider()
+                        PreferenceItem(
+                            title = stringResource(R.string.settings_delete_budgeting),
+                            titleColor = MaterialTheme.colorScheme.error,
+                            icon = Icons.Default.DeleteForever,
+                            iconColor = MaterialTheme.colorScheme.error,
+                            onClick = { showDeleteAllBudgetingDataDialog = true }
+                        )
+                    }
+
+                    SettingsSection(
+                        title = stringResource(R.string.poop_tracker),
+                        icon = Icons.Default.AirlineSeatLegroomNormal
+                    ) {
+                        PreferenceItem(
+                            title = stringResource(R.string.settings_import_poop),
+                            icon = Icons.Default.FileUpload,
+                            onClick = { showImportPoopEntriesDialog = true }
+                        )
+                        PreferenceDivider()
+                        PreferenceItem(
+                            title = stringResource(R.string.settings_delete_poop),
+                            titleColor = MaterialTheme.colorScheme.error,
+                            icon = Icons.Default.DeleteForever,
+                            iconColor = MaterialTheme.colorScheme.error,
+                            onClick = { showDeletePoopTrackerCsvDialog = true }
+                        )
+                    }
+                }
+            )
         }
 
         item {
-            SettingsSection(title = "Budgeting", icon = Icons.Default.Analytics) {
-                PreferenceItem(
-                    title = "Import payment csv",
-                    icon = Icons.Default.FileUpload,
-                    onClick = { showImportPaymentCsvDialog = true }
-                )
-                PreferenceDivider()
-                PreferenceItem(
-                    title = "Delete all budgeting data",
-                    titleColor = MaterialTheme.colorScheme.error,
-                    icon = Icons.Default.DeleteForever,
-                    iconColor = MaterialTheme.colorScheme.error,
-                    onClick = { showDeleteAllBudgetingDataDialog = true }
-                )
-            }
-        }
-
-        item {
-            SettingsSection(title = "Poop tracker", icon = Icons.Default.AirlineSeatLegroomNormal) {
-                PreferenceItem(
-                    title = "Import poop_entries.csv",
-                    icon = Icons.Default.FileUpload,
-                    onClick = { showImportPoopEntriesDialog = true }
-                )
-                PreferenceDivider()
-                PreferenceItem(
-                    title = "Delete all data",
-                    titleColor = MaterialTheme.colorScheme.error,
-                    icon = Icons.Default.DeleteForever,
-                    iconColor = MaterialTheme.colorScheme.error,
-                    onClick = { showDeletePoopTrackerCsvDialog = true }
-                )
-            }
-        }
-
-        item {
-            SettingsSection(title = "Dreams", icon = Icons.Default.Cloud) {
-                PreferenceItem(
-                    title = "Delete all dream data",
-                    titleColor = MaterialTheme.colorScheme.error,
-                    icon = Icons.Default.DeleteForever,
-                    iconColor = MaterialTheme.colorScheme.error,
-                    onClick = { showDeleteDreamsCsvDialog = true }
-                )
-            }
-        }
-
-        item {
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Text(
-                text = "Version $versionName",
-                style = MaterialTheme.typography.bodySmall,
+                text = stringResource(R.string.settings_version, versionName),
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center
@@ -294,39 +292,6 @@ fun SettingsScreen(
                     e.printStackTrace()
                 }
             },
-        )
-    }
-
-    if (showDeleteDreamsCsvDialog) {
-        // We can reuse ConfirmDeletePoopTrackerDataDialog if we make it generic, 
-        // or just use a simple one here. For now, I'll just implement it inline.
-        AlertDialog(
-            onDismissRequest = { showDeleteDreamsCsvDialog = false },
-            title = { Text("Delete dream data?") },
-            text = { Text("Are you sure you want to delete all dream entries? This cannot be undone.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    try {
-                        val dreamsFile = File(context.getExternalFilesDir("FamigliAB/Dreams"), "dreams.csv")
-                        if (dreamsFile.exists()) {
-                            dreamsFile.delete()
-                            Toast.makeText(context, "Dream data deleted successfully!", Toast.LENGTH_SHORT).show()
-                        } else {
-                            Toast.makeText(context, "No dream data found.", Toast.LENGTH_SHORT).show()
-                        }
-                    } catch (e: Exception) {
-                        Toast.makeText(context, "Error deleting dream data: ${e.message}", Toast.LENGTH_LONG).show()
-                    }
-                    showDeleteDreamsCsvDialog = false
-                }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDreamsCsvDialog = false }) {
-                    Text("Cancel")
-                }
-            }
         )
     }
 

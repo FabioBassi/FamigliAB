@@ -36,6 +36,8 @@ fun BudgetingScreen(
     val isAnnualReport by viewModel.isAnnualReport.collectAsState()
     val fabAnnualIncomes by viewModel.fabAnnualIncomes.collectAsState()
     val sabAnnualIncomes by viewModel.sabAnnualIncomes.collectAsState()
+    val annualVouchersByMonth by viewModel.annualVouchersByMonth.collectAsState()
+    val previousYearTotals by viewModel.previousYearTotals.collectAsState()
     val context = LocalContext.current
     var showAllPayments by remember { mutableStateOf(false) }
     val csvFileManager = remember { CsvFileManager(context) }
@@ -102,12 +104,15 @@ fun BudgetingScreen(
         vouchers = vouchers,
         fabAnnualIncomes = fabAnnualIncomes,
         sabAnnualIncomes = sabAnnualIncomes,
+        annualVouchersByMonth = annualVouchersByMonth,
+        previousYearTotals = previousYearTotals,
         currentDate = currentDate,
         showAllPayments = showAllPayments,
         showAnnualReport = isAnnualReport,
         onShowMonthSelectionClick = { showMonthSelectionPickerDialog = true },
         onShowAllPaymentsClick = { showAllPayments = !showAllPayments },
         onAnnualReportClick = viewModel::toggleAnnualReport,
+        onOpenMonth = { year, month -> viewModel.setMonth(year, month) },
         onPreviousMonthClick = {
             if (isAnnualReport) {
                 viewModel.previousYear()

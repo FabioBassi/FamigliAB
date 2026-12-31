@@ -18,6 +18,7 @@ extensions.configure<ApplicationExtension> { //old "android{...}"
         targetSdk = 37
         versionCode = 1
         versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures {
@@ -37,6 +38,8 @@ java {
 }
 
 dependencies {
+    implementation(project(":shared"))
+
     implementation(libs.androidx.compose.ui.text.google.fonts)
 
     // ✅ Use only one Compose BOM (it handles all Compose versions)
@@ -73,15 +76,18 @@ dependencies {
     // kotlin-csv
     implementation(libs.kotlin.csv.jvm)
 
-    // Vico
-    implementation(libs.vico.compose)
-    implementation(libs.vico.compose.m3)
-
-
     implementation(libs.colorpicker.compose)
 
     // Glance for App Widgets
     implementation(libs.androidx.glance.appwidget)
     implementation(libs.androidx.glance.material3)
 
+    // Wearable Data Layer Sync
+    implementation(libs.play.services.wearable)
+    implementation(libs.kotlinx.coroutines.play.services)
+
+    // Testing
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
 }

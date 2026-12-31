@@ -1,5 +1,6 @@
 package com.fabiobassi.famigliab.ui.features.poop_tracker
 
+import android.content.Context
 import androidx.compose.ui.graphics.Color
 import androidx.core.graphics.toColorInt
 import androidx.lifecycle.ViewModel
@@ -11,6 +12,9 @@ import com.fabiobassi.famigliab.data.PoopEntry
 import com.fabiobassi.famigliab.data.SettingsDataStore
 import com.fabiobassi.famigliab.file.CsvFileManager
 import com.fabiobassi.famigliab.file.CsvFileType
+import com.fabiobassi.famigliab.wearsync.WearSyncEvent
+import com.fabiobassi.famigliab.wearsync.WearSyncEventBus
+import com.fabiobassi.famigliab.wearsync.WearSyncManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -47,7 +51,8 @@ data class TimeDistribution(
 
 class PoopTrackerViewModel(
     private val csvFileManager: CsvFileManager,
-    private val settingsDataStore: SettingsDataStore
+    private val settingsDataStore: SettingsDataStore,
+    private val appContext: Context? = null,
 ) : ViewModel() {
 
     private val _poopEntries = MutableStateFlow<List<PoopEntry>>(emptyList())
@@ -92,6 +97,13 @@ class PoopTrackerViewModel(
 
     init {
         loadPoopEntries()
+        viewModelScope.launch {
+            WearSyncEventBus.events.collect { event ->
+                if (event == WearSyncEvent.POOP_TRACKER) {
+                    loadPoopEntries()
+                }
+            }
+        }
     }
 
     fun updateSelectedYear(year: Int) {
@@ -215,6 +227,7 @@ class PoopTrackerViewModel(
             }
             csvFileManager.writeData(CsvFileType.POOP_ENTRIES, Date(), sortedEntries)
             loadPoopEntries()
+            appContext?.let { WearSyncManager.pushSnapshotAsync(it) }
         }
     }
 
@@ -236,6 +249,7 @@ class PoopTrackerViewModel(
             }
             csvFileManager.writeData(CsvFileType.POOP_ENTRIES, Date(), sortedEntries)
             loadPoopEntries()
+            appContext?.let { WearSyncManager.pushSnapshotAsync(it) }
         }
     }
 
@@ -250,7 +264,8 @@ class PoopTrackerViewModel(
                     checkNotNull(extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
                 return PoopTrackerViewModel(
                     CsvFileManager(application.applicationContext),
-                    SettingsDataStore(application.applicationContext)
+                    SettingsDataStore(application.applicationContext),
+                    application.applicationContext,
                 ) as T
             }
         }

@@ -21,4 +21,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "FamigliAB"
+include(":shared")
 include(":app")
+include(":wear")

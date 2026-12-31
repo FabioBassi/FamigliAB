@@ -1,100 +1,179 @@
 package com.fabiobassi.famigliab.ui.features.miscellaneus.toyota_chr
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fabiobassi.famigliab.R
 import com.fabiobassi.famigliab.data.ChrUsage
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottom
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStart
-import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
-import com.patrykandpatrick.vico.core.cartesian.axis.HorizontalAxis
-import com.patrykandpatrick.vico.core.cartesian.axis.VerticalAxis
-import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
-import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer
-import com.patrykandpatrick.vico.core.common.Fill
+import com.fabiobassi.famigliab.ui.components.M3ChartCalloutBanner
+import com.fabiobassi.famigliab.ui.components.M3ChartLegendRow
+import com.fabiobassi.famigliab.ui.components.M3LineChart
+import com.fabiobassi.famigliab.ui.components.M3LineSeries
+import com.fabiobassi.famigliab.ui.components.appPositiveColor
+import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UsageChartCard(entries: List<ChrUsage>) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
-        shape = MaterialTheme.shapes.medium
-    ) {
-        UsageLineChart(
-            entries = entries,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(250.dp)
-                .padding(16.dp)
-        )
-    }
-}
+    var showAllWeeks by rememberSaveable { mutableStateOf(false) }
+    var selectedIdx by rememberSaveable(showAllWeeks) { mutableStateOf<Int?>(null) }
 
-@Composable
-private fun UsageLineChart(
-    entries: List<ChrUsage>,
-    modifier: Modifier = Modifier,
-) {
-    val modelProducer = remember { CartesianChartModelProducer() }
-
-    LaunchedEffect(entries) {
-        // Find the pivot week (the last one with a value, or the first one)
-        val lastActualEntry = entries.lastOrNull { it.actualKm != null }
-        val pivotWeek = lastActualEntry?.week ?: entries.firstOrNull()?.week ?: 1
-
-        // Filter for previous 3 and next 5 weeks
-        val windowEntries = entries.filter { it.week in (pivotWeek - 3)..(pivotWeek + 5) }
-
-        val weeks = windowEntries.map { it.week }
-        val expected = windowEntries.map { it.expectedKm }
-        
-        // Filter out null entries for the actual series to avoid NaN issues
-        val actualEntries = windowEntries.filter { it.actualKm != null }
-        val actualWeeks = actualEntries.map { it.week }
-        val actualValues = actualEntries.map { it.actualKm!!.toDouble() }
-
-        modelProducer.runTransaction {
-            lineSeries {
-                series(weeks, expected)
-                if (actualValues.isNotEmpty()) {
-                    series(actualWeeks, actualValues)
-                }
-            }
+    val displayedEntries = remember(entries, showAllWeeks) {
+        if (showAllWeeks || entries.size <= 10) {
+            entries
+        } else {
+            val pivotIdx = entries.indexOfLast { it.actualKm != null }.let { if (it == -1) 0 else it }
+            val start = (pivotIdx - 4).coerceAtLeast(0)
+            val end = (pivotIdx + 5).coerceAtMost(entries.lastIndex)
+            entries.subList(start, end + 1)
         }
     }
 
-    val expectedColor = MaterialTheme.colorScheme.primary
-    val actualColor = MaterialTheme.colorScheme.secondary
+    val expectedColor = MaterialTheme.colorScheme.outline
+    val actualColor = MaterialTheme.colorScheme.primary
+    val positiveColor = appPositiveColor()
 
-    CartesianChartHost(
-        chart = rememberCartesianChart(
-            rememberLineCartesianLayer(
-                lineProvider = LineCartesianLayer.LineProvider.series(
-                    LineCartesianLayer.Line(fill = LineCartesianLayer.LineFill.single(Fill(expectedColor.toArgb()))),
-                    LineCartesianLayer.Line(fill = LineCartesianLayer.LineFill.single(Fill(actualColor.toArgb())))
+    val xLabels = remember(displayedEntries) { displayedEntries.map { "W${it.week}" } }
+    val expectedSeries = remember(displayedEntries) { displayedEntries.map { it.expectedKm.toDouble() } }
+    val actualSeries = remember(displayedEntries) { displayedEntries.map { it.actualKm?.toDouble() } }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = !showAllWeeks,
+                    onClick = { showAllWeeks = false },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    icon = {}
+                ) {
+                    Text(
+                        text = stringResource(R.string.chr_window_recent),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                SegmentedButton(
+                    selected = showAllWeeks,
+                    onClick = { showAllWeeks = true },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    icon = {}
+                ) {
+                    Text(
+                        text = stringResource(R.string.chr_window_all),
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            M3ChartLegendRow(
+                items = listOf(
+                    actualColor to stringResource(R.string.chr_actual),
+                    expectedColor to stringResource(R.string.chr_expected)
                 )
-            ),
-            startAxis = VerticalAxis.rememberStart(
-                valueFormatter = { _, value, _ -> "${value.toInt()} km" }
-            ),
-            bottomAxis = HorizontalAxis.rememberBottom(
-                title = "Week"
-            ),
-        ),
-        modelProducer = modelProducer,
-        modifier = modifier,
-    )
+            )
+
+            selectedIdx?.let { idx ->
+                displayedEntries.getOrNull(idx)?.let { item ->
+                    val diff = item.actualKm?.minus(item.expectedKm)
+                    val detailText = if (item.actualKm != null && diff != null) {
+                        val sign = if (diff > 0) "+" else ""
+                        "${item.actualKm} km (${sign}${diff} vs ${item.expectedKm})"
+                    } else {
+                        "${stringResource(R.string.chr_expected)}: ${item.expectedKm} km"
+                    }
+                    val detailColor = when {
+                        diff == null -> MaterialTheme.colorScheme.onSurface
+                        diff > 0 -> MaterialTheme.colorScheme.error
+                        else -> positiveColor
+                    }
+                    M3ChartCalloutBanner(
+                        title = "W${item.week} · ${item.date}",
+                        detail = detailText,
+                        detailColor = detailColor
+                    )
+                }
+            }
+
+            if (displayedEntries.isNotEmpty()) {
+                val labelStep = when {
+                    displayedEntries.size > 30 -> 6
+                    displayedEntries.size > 16 -> 3
+                    displayedEntries.size > 10 -> 2
+                    else -> 1
+                }
+                M3LineChart(
+                    series = listOf(
+                        M3LineSeries(
+                            label = stringResource(R.string.chr_expected),
+                            values = expectedSeries,
+                            color = expectedColor,
+                            strokeWidthDp = 2f,
+                            dashed = true,
+                            fillArea = false,
+                            showDots = false
+                        ),
+                        M3LineSeries(
+                            label = stringResource(R.string.chr_actual),
+                            values = actualSeries,
+                            color = actualColor,
+                            strokeWidthDp = 2.8f,
+                            dashed = false,
+                            fillArea = true,
+                            showDots = displayedEntries.size <= 20
+                        )
+                    ),
+                    xLabels = xLabels,
+                    chartHeight = 185.dp,
+                    yAxisWidth = 44.dp,
+                    yLabelFormatter = { v ->
+                        if (v >= 1000.0) {
+                            String.format(Locale.getDefault(), "%.1fk", v / 1000.0)
+                        } else {
+                            v.toInt().toString()
+                        }
+                    },
+                    xLabelStep = labelStep,
+                    forceZeroMin = false,
+                    selectedIndex = selectedIdx,
+                    onSelectIndex = { idx ->
+                        selectedIdx = if (selectedIdx == idx) null else idx
+                    }
+                )
+            }
+        }
+    }
 }

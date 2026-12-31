@@ -2,6 +2,7 @@ package com.fabiobassi.famigliab.ui.features.settings
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -10,6 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,30 +34,31 @@ fun SettingsSection(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(
-        modifier = Modifier.padding(bottom = 16.dp)
+        modifier = Modifier.padding(bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(horizontal = 6.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 12.dp)
+                fontWeight = FontWeight.Bold
             )
         }
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerLow
         ) {
             Column(content = content)
         }
@@ -66,37 +70,56 @@ fun PreferenceItem(
     title: String,
     icon: ImageVector,
     onClick: () -> Unit,
+    subtitle: String? = null,
     titleColor: Color = MaterialTheme.colorScheme.onSurface,
     iconColor: Color = MaterialTheme.colorScheme.primary,
-    trailing: @Composable (() -> Unit)? = null
+    trailing: @Composable (() -> Unit)? = {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp)
+        )
+    }
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(
-            shape = CircleShape,
-            color = iconColor.copy(alpha = 0.12f),
-            modifier = Modifier.size(36.dp)
+            shape = RoundedCornerShape(12.dp),
+            color = iconColor.copy(alpha = 0.14f),
+            modifier = Modifier.size(38.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconColor,
-                modifier = Modifier.padding(8.dp)
+                modifier = Modifier.padding(9.dp)
             )
         }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = titleColor,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 16.dp)
-        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = titleColor
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         trailing?.invoke()
     }
 }
@@ -104,19 +127,35 @@ fun PreferenceItem(
 @Composable
 fun PreferenceDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = Modifier.padding(horizontal = 14.dp),
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     )
 }
 
 @Composable
 fun ColorPreview(colorHex: String) {
-    val color = if (colorHex.isNotEmpty()) Color(colorHex.toColorInt()) else Color.Transparent
-    Surface(
-        modifier = Modifier.size(24.dp),
-        shape = CircleShape,
-        color = color,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-    ) {}
+    val parsedColor = if (colorHex.isNotEmpty()) {
+        runCatching { Color(colorHex.toColorInt()) }.getOrElse { Color.Transparent }
+    } else {
+        Color.Transparent
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        if (colorHex.isNotEmpty()) {
+            Text(
+                text = colorHex.uppercase(),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Surface(
+            modifier = Modifier.size(24.dp),
+            shape = CircleShape,
+            color = parsedColor,
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {}
+    }
 }

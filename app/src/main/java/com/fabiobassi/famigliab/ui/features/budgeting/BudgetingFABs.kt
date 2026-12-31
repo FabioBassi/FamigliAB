@@ -7,10 +7,14 @@ import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.fabiobassi.famigliab.R
 
 @Composable
 fun BudgetingFABs(
@@ -21,21 +25,27 @@ fun BudgetingFABs(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.End,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        FloatingActionButton(
-            onClick = {
-                onAddPaymentClick()
-            },
+        SmallFloatingActionButton(
+            onClick = onAddIncomeClick,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ) {
-            Icon(Icons.Filled.ShoppingCart, "Add new payment")
+            Icon(
+                imageVector = Icons.Filled.AttachMoney,
+                contentDescription = stringResource(R.string.add_new_income)
+            )
         }
         FloatingActionButton(
-            onClick = {
-                onAddIncomeClick()
-            },
+            onClick = onAddPaymentClick,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
         ) {
-            Icon(Icons.Filled.AttachMoney, "Add new income")
+            Icon(
+                imageVector = Icons.Filled.ShoppingCart,
+                contentDescription = stringResource(R.string.add_new_payment)
+            )
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.fabiobassi.famigliab
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -8,9 +9,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirlineSeatLegroomNormal
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +46,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,12 +59,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.createGraph
+import com.fabiobassi.famigliab.ui.components.FOLDABLE_WIDE_BREAKPOINT
 import com.fabiobassi.famigliab.ui.features.budgeting.BudgetingScreen
-import com.fabiobassi.famigliab.ui.features.dreams.DreamsScreen
 import com.fabiobassi.famigliab.ui.features.miscellaneus.MiscellaneousScreenContainer
 import com.fabiobassi.famigliab.ui.features.poop_tracker.PoopTrackerScreenContainer
 import com.fabiobassi.famigliab.ui.features.settings.SettingsScreen
 import com.fabiobassi.famigliab.ui.theme.FamigliABTheme
+import com.fabiobassi.famigliab.wearsync.WearSyncManager
 import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
@@ -79,6 +83,11 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        WearSyncManager.pushSnapshotAsync(applicationContext)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -90,7 +99,6 @@ sealed class NavItem(val titleResId: Int, val icon: ImageVector, val route: Stri
     object Settings : NavItem(R.string.settings, Icons.Default.Settings, "settings")
     object Budgeting : NavItem(R.string.budgeting, Icons.Default.Analytics, "budgeting")
     object PoopTracker : NavItem(R.string.poop_tracker, Icons.Default.AirlineSeatLegroomNormal, "poop_tracker")
-    object Dreams : NavItem(R.string.dreams, Icons.Default.Cloud, "dreams")
     object Miscellaneous : NavItem(R.string.miscellaneous, Icons.Default.Apps, "miscellaneous")
 }
 
@@ -100,7 +108,6 @@ fun MainScreen(initialPageRoute: String? = null) {
         NavItem.Settings,
         NavItem.Budgeting,
         NavItem.PoopTracker,
-        NavItem.Dreams,
         NavItem.Miscellaneous
     )
 
@@ -166,65 +173,135 @@ fun MainScreen(initialPageRoute: String? = null) {
         lazyListState.animateScrollToItem(pagerState.currentPage)
     }
 
+    val currentNavItem = items.getOrElse(pagerState.currentPage) { NavItem.Budgeting }
+
     Scaffold { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.primaryContainer)
+        MainNavigationShell(
+            items = items,
+            selectedItem = currentNavItem,
+            selectedRoute = currentRoute,
+            lazyListState = lazyListState,
+            topInsetPadding = innerPadding.calculateTopPadding(),
+            onItemClick = { index, selected ->
+                if (!selected) {
+                    scope.launch {
+                        pagerState.animateScrollToPage(index)
+                    }
+                }
+            }
         ) {
-            // Merged Navigation and Title using LazyRow
-            LazyRow(
-                state = lazyListState,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = innerPadding.calculateTopPadding() + 24.dp, bottom = 24.dp),
-                contentPadding = PaddingValues(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                itemsIndexed(items) { index, item ->
-                    val selected = currentRoute == item.route
-                    PillNavigationItem(
-                        item = item,
-                        selected = selected,
-                        onClick = {
-                            if (!selected) {
-                                scope.launch {
-                                    pagerState.animateScrollToPage(index)
-                                }
-                            }
-                        }
-                    )
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                beyondViewportPageCount = 1
+            ) { page ->
+                val screenPadding = PaddingValues(bottom = innerPadding.calculateBottomPadding())
+                when (items[page]) {
+                    NavItem.Settings -> SettingsScreen(screenPadding)
+                    NavItem.Budgeting -> BudgetingScreen(screenPadding)
+                    NavItem.PoopTracker -> PoopTrackerScreenContainer(screenPadding)
+                    NavItem.Miscellaneous -> MiscellaneousScreenContainer(screenPadding)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainNavigationShell(
+    items: List<NavItem>,
+    selectedItem: NavItem,
+    selectedRoute: String?,
+    lazyListState: androidx.compose.foundation.lazy.LazyListState,
+    topInsetPadding: androidx.compose.ui.unit.Dp,
+    onItemClick: (index: Int, alreadySelected: Boolean) -> Unit,
+    content: @Composable () -> Unit
+) {
+    val targetHeaderBase = when (selectedItem) {
+        NavItem.Settings -> MaterialTheme.colorScheme.secondaryContainer
+        NavItem.Budgeting -> MaterialTheme.colorScheme.primaryContainer
+        NavItem.PoopTracker -> MaterialTheme.colorScheme.secondaryContainer
+        NavItem.Miscellaneous -> MaterialTheme.colorScheme.primaryContainer
+    }
+    val targetHeaderAccent = when (selectedItem) {
+        NavItem.Settings -> MaterialTheme.colorScheme.secondary
+        NavItem.Budgeting -> MaterialTheme.colorScheme.primary
+        NavItem.PoopTracker -> MaterialTheme.colorScheme.secondary
+        NavItem.Miscellaneous -> MaterialTheme.colorScheme.primary
+    }
+    val headerBaseColor by animateColorAsState(
+        targetValue = targetHeaderBase,
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        label = "headerBase"
+    )
+    val headerAccentColor by animateColorAsState(
+        targetValue = targetHeaderAccent,
+        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        label = "headerAccent"
+    )
+    val headerTopColor = lerp(headerBaseColor, headerAccentColor, 0.22f)
+    val headerBrush = Brush.verticalGradient(
+        colors = listOf(headerTopColor, headerBaseColor)
+    )
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(headerBrush)
+    ) {
+        val isWide = maxWidth >= FOLDABLE_WIDE_BREAKPOINT
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (isWide) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            top = topInsetPadding + 8.dp,
+                            bottom = 10.dp,
+                            start = 20.dp,
+                            end = 20.dp
+                        ),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    items.forEachIndexed { index, item ->
+                        val selected = selectedRoute == item.route
+                        PillNavigationItem(
+                            item = item,
+                            selected = selected,
+                            onClick = { onItemClick(index, selected) }
+                        )
+                    }
+                }
+            } else {
+                LazyRow(
+                    state = lazyListState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = topInsetPadding + 8.dp, bottom = 10.dp),
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    itemsIndexed(items) { index, item ->
+                        val selected = selectedRoute == item.route
+                        PillNavigationItem(
+                            item = item,
+                            selected = selected,
+                            onClick = { onItemClick(index, selected) }
+                        )
+                    }
                 }
             }
 
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.surface,
-                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-                shadowElevation = 0.dp
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 8.dp)
-                ) {
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxSize(),
-                        beyondViewportPageCount = 1
-                    ) { page ->
-                        val screenPadding = PaddingValues(0.dp)
-                        when (items[page]) {
-                            NavItem.Settings -> SettingsScreen(screenPadding)
-                            NavItem.Budgeting -> BudgetingScreen(screenPadding)
-                            NavItem.PoopTracker -> PoopTrackerScreenContainer(screenPadding)
-                            NavItem.Dreams -> DreamsScreen(screenPadding)
-                            NavItem.Miscellaneous -> MiscellaneousScreenContainer(screenPadding)
-                        }
-                    }
-                }
-            }
+                shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                shadowElevation = 0.dp,
+                content = content
+            )
         }
     }
 }
@@ -235,65 +312,88 @@ fun PillNavigationItem(
     selected: Boolean,
     onClick: () -> Unit
 ) {
-    val isSettings = item is NavItem.Settings
-    
-    val selectedBgColor = if (isSettings) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-    val selectedContentColor = if (isSettings) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onPrimary
-    
-    val unselectedBgColor = if (isSettings) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-    val unselectedContentColor = if (isSettings) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
+    val selectedBgColor = when (item) {
+        NavItem.Settings, NavItem.PoopTracker -> MaterialTheme.colorScheme.secondary
+        NavItem.Budgeting, NavItem.Miscellaneous -> MaterialTheme.colorScheme.primary
+    }
+    val selectedContentColor = when (item) {
+        NavItem.Settings, NavItem.PoopTracker -> MaterialTheme.colorScheme.onSecondary
+        NavItem.Budgeting, NavItem.Miscellaneous -> MaterialTheme.colorScheme.onPrimary
+    }
+
+    val unselectedBgColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+    val unselectedContentColor = MaterialTheme.colorScheme.onSurface
 
     val backgroundColor by animateColorAsState(
         targetValue = if (selected) selectedBgColor else unselectedBgColor,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "pillBackground"
     )
     val contentColor by animateColorAsState(
         targetValue = if (selected) selectedContentColor else unselectedContentColor,
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "pillContent"
     )
     val horizontalPadding by animateDpAsState(
-        targetValue = if (selected) 24.dp else 16.dp,
+        targetValue = if (selected) 16.dp else 12.dp,
         label = "pillPadding"
     )
     val height by animateDpAsState(
-        targetValue = if (selected) 56.dp else 44.dp,
+        targetValue = if (selected) 42.dp else 38.dp,
         label = "pillHeight"
     )
-    val fontSize = if (selected) 20.sp else 14.sp
 
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(50),
         color = backgroundColor,
         contentColor = contentColor,
+        border = if (selected) {
+            null
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f))
+        },
         modifier = Modifier.height(height)
     ) {
         Row(
             modifier = Modifier.padding(horizontal = horizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
                 imageVector = item.icon,
                 contentDescription = null,
-                modifier = Modifier.size(if (selected) 24.dp else 18.dp)
+                modifier = Modifier.size(if (selected) 20.dp else 17.dp)
             )
             Text(
                 text = stringResource(id = item.titleResId),
-                fontSize = fontSize,
-                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                style = MaterialTheme.typography.titleLarge
+                fontSize = if (selected) 15.sp else 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                style = MaterialTheme.typography.titleSmall
             )
         }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Main Header Light", showBackground = true, heightDp = 160)
+@Preview(name = "Main Header Dark", uiMode = Configuration.UI_MODE_NIGHT_YES, showBackground = true, heightDp = 160)
+@Preview(name = "Main Header Foldable 4:3", showBackground = true, widthDp = 800, heightDp = 160)
 @Composable
 fun MainScreenPreview() {
-    FamigliABTheme {
-        MainScreen()
+    val items = listOf(
+        NavItem.Settings,
+        NavItem.Budgeting,
+        NavItem.PoopTracker,
+        NavItem.Miscellaneous
+    )
+    FamigliABTheme(dynamicColor = false) {
+        MainNavigationShell(
+            items = items,
+            selectedItem = NavItem.Budgeting,
+            selectedRoute = NavItem.Budgeting.route,
+            lazyListState = rememberLazyListState(),
+            topInsetPadding = 12.dp,
+            onItemClick = { _, _ -> }
+        ) {}
     }
 }

@@ -18,10 +18,9 @@ import com.fabiobassi.famigliab.data.Income
 import com.fabiobassi.famigliab.data.Payment
 import com.fabiobassi.famigliab.data.Person
 import com.fabiobassi.famigliab.data.Voucher
-import com.fabiobassi.famigliab.ui.features.budgeting.cards.AnnualCategoryExpensesCard
-import com.fabiobassi.famigliab.ui.features.budgeting.cards.AnnualGraph
-import com.fabiobassi.famigliab.ui.features.budgeting.cards.AnnualMonthRecap
-import com.fabiobassi.famigliab.ui.features.budgeting.cards.AnnualSummaryCard
+import com.fabiobassi.famigliab.ui.components.AdaptiveTwoPane
+import com.fabiobassi.famigliab.ui.features.budgeting.annual.AnnualBudgetScreen
+import com.fabiobassi.famigliab.ui.features.budgeting.annual.PreviousYearTotals
 import com.fabiobassi.famigliab.ui.features.budgeting.cards.CategoryExpensesCard
 import com.fabiobassi.famigliab.ui.features.budgeting.cards.LastPaymentsCard
 import com.fabiobassi.famigliab.ui.features.budgeting.cards.ShareCard
@@ -40,12 +39,15 @@ fun BudgetingScreenContent(
     vouchers: List<Voucher>,
     fabAnnualIncomes: List<Double>,
     sabAnnualIncomes: List<Double>,
+    annualVouchersByMonth: List<List<Voucher>> = List(12) { emptyList() },
+    previousYearTotals: PreviousYearTotals? = null,
     currentDate: Date,
     showAllPayments: Boolean,
     showAnnualReport: Boolean,
     onShowMonthSelectionClick: () -> Unit,
     onShowAllPaymentsClick: () -> Unit,
     onAnnualReportClick: () -> Unit,
+    onOpenMonth: (year: Int, month: Int) -> Unit = { _, _ -> },
     onPreviousMonthClick: () -> Unit,
     onNextMonthClick: () -> Unit,
     onAddPaymentClick: () -> Unit,
@@ -70,14 +72,6 @@ fun BudgetingScreenContent(
         }
     }
 
-    val paymentsForYear = remember(payments, currentDate) {
-        payments.filter { payment ->
-            val itemCalendar = Calendar.getInstance()
-            itemCalendar.time = payment.date
-            itemCalendar.get(Calendar.YEAR) == selectedYear
-        }
-    }
-
     val totalExpenses = remember(paymentsForMonth) {
         val totalFab = paymentsForMonth.filter { it.paidBy == Person.FAB }.sumOf { it.amount }
         val totalSab = paymentsForMonth.filter { it.paidBy == Person.SAB }.sumOf { it.amount }
@@ -90,38 +84,8 @@ fun BudgetingScreenContent(
         listOf(totalFab + totalSab, totalFab, totalSab)
     }
 
-    val annualTotalExpenses = remember(paymentsForYear) {
-        val totalFab = paymentsForYear.filter { it.paidBy == Person.FAB }.sumOf { it.amount }
-        val totalSab = paymentsForYear.filter { it.paidBy == Person.SAB }.sumOf { it.amount }
-        listOf(totalFab + totalSab, totalFab, totalSab)
-    }
-
-    val annualTotalIncomes = remember(incomes) {
-        val totalFab = incomes.filter { it.paidTo == Person.FAB }.sumOf { it.amount }
-        val totalSab = incomes.filter { it.paidTo == Person.SAB }.sumOf { it.amount }
-        listOf(totalFab + totalSab, totalFab, totalSab)
-    }
-
-    val paymentsForPeriod = if (showAnnualReport) paymentsForYear else paymentsForMonth
-    val paymentsByCategory = paymentsForPeriod.groupBy { it.category }
-
-    val fabMonthlyPayments = remember(paymentsForYear) {
-        val cal = Calendar.getInstance()
-        (0..11).map { month ->
-            paymentsForYear.filter {
-                cal.time = it.date
-                cal.get(Calendar.MONTH) == month && it.paidBy == Person.FAB
-            }.sumOf { it.amount }
-        }
-    }
-    val sabMonthlyPayments = remember(paymentsForYear) {
-        val cal = Calendar.getInstance()
-        (0..11).map { month ->
-            paymentsForYear.filter {
-                cal.time = it.date
-                cal.get(Calendar.MONTH) == month && it.paidBy == Person.SAB
-            }.sumOf { it.amount }
-        }
+    val paymentsByCategory = remember(paymentsForMonth) {
+        paymentsForMonth.groupBy { it.category }
     }
 
     Box(
@@ -129,9 +93,14 @@ fun BudgetingScreenContent(
             .fillMaxSize()
             .padding(paddingValues)
     ) {
-        Column {
+        Column(modifier = Modifier.fillMaxSize()) {
             NavigationBar(
-                modifier = Modifier.padding(16.dp),
+                modifier = Modifier.padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 12.dp,
+                    bottom = 10.dp
+                ),
                 currentDate = currentDate,
                 onMonthClick = onShowMonthSelectionClick,
                 onPreviousMonthClick = onPreviousMonthClick,
@@ -139,92 +108,152 @@ fun BudgetingScreenContent(
                 onAnnualReportClick = onAnnualReportClick,
                 isAnnualReport = showAnnualReport
             )
-            LazyColumn(
-                contentPadding = PaddingValues(bottom = 16.dp, start = 16.dp, end = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp)
-            ) {
-                if (showAnnualReport) {
-                    item {
-                        AnnualSummaryCard(
-                            totalIncomes = annualTotalIncomes,
-                            totalExpenses = annualTotalExpenses,
-                        )
-                    }
-                    item {
-                        AnnualGraph(
-                            fabMonthlyIncomes = fabAnnualIncomes,
-                            fabMonthlyPayments = fabMonthlyPayments,
-                            sabMonthlyIncomes = sabAnnualIncomes,
-                            sabMonthlyPayments = sabMonthlyPayments
-                        )
-                    }
-                    item {
-                        AnnualMonthRecap(
-                            fabMonthlyIncomes = fabAnnualIncomes,
-                            fabMonthlyPayments = fabMonthlyPayments,
-                            sabMonthlyIncomes = sabAnnualIncomes,
-                            sabMonthlyPayments = sabMonthlyPayments
-                        )
-                    }
-                    item {
-                        AnnualCategoryExpensesCard(
-                            paymentsByCategory = paymentsByCategory,
-                            colors = categoryColors
-                        )
-                    }
-                } else {
-                    item {
-                        SummaryCard(
-                            totalIncomes = totalIncomes,
-                            totalExpenses = totalExpenses,
-                            onIncomeCardClick = onIncomeCardClick,
-                        )
-                    }
 
-                    item {
-                        LastPaymentsCard(
-                            payments = paymentsForPeriod,
-                            colors = categoryColors,
-                            showAllPayments = showAllPayments,
-                            onShowAllPaymentsClick = onShowAllPaymentsClick,
-                            onPaymentClick = onPaymentClick,
-                            onPaymentLongClick = onPaymentLongClick,
-                        )
-                    }
+            if (showAnnualReport) {
+                AnnualBudgetScreen(
+                    year = selectedYear,
+                    payments = payments,
+                    fabMonthlyIncomes = fabAnnualIncomes,
+                    sabMonthlyIncomes = sabAnnualIncomes,
+                    vouchersByMonth = annualVouchersByMonth,
+                    previousYearTotals = previousYearTotals,
+                    onOpenMonth = { monthIndex -> onOpenMonth(selectedYear, monthIndex) },
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                AdaptiveTwoPane(
+                    modifier = Modifier.weight(1f),
+                    leftWeight = 0.46f,
+                    rightWeight = 0.54f,
+                    paneSpacing = 16.dp,
+                    compactContent = {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                top = 4.dp,
+                                bottom = 136.dp,
+                                start = 16.dp,
+                                end = 16.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                SummaryCard(
+                                    totalIncomes = totalIncomes,
+                                    totalExpenses = totalExpenses,
+                                    onIncomeCardClick = onIncomeCardClick,
+                                )
+                            }
 
-                    if (!showAllPayments) {
-                        item {
-                            CategoryExpensesCard(
-                                paymentsByCategory = paymentsByCategory,
-                                colors = categoryColors
-                            )
-                        }
+                            item {
+                                LastPaymentsCard(
+                                    payments = paymentsForMonth,
+                                    colors = categoryColors,
+                                    showAllPayments = showAllPayments,
+                                    onShowAllPaymentsClick = onShowAllPaymentsClick,
+                                    onPaymentClick = onPaymentClick,
+                                    onPaymentLongClick = onPaymentLongClick,
+                                )
+                            }
 
-                        item {
-                            VoucherSummaryCard(vouchers = vouchers, onClick = onVoucherCardClick)
+                            if (!showAllPayments) {
+                                item {
+                                    CategoryExpensesCard(
+                                        paymentsByCategory = paymentsByCategory,
+                                        colors = categoryColors
+                                    )
+                                }
+
+                                item {
+                                    VoucherSummaryCard(vouchers = vouchers, onClick = onVoucherCardClick)
+                                }
+                                item {
+                                    ShareCard(
+                                        onSharePaymentsClick = onSharePaymentsClick,
+                                        onShareIncomesClick = onShareIncomesClick,
+                                        onShareVouchersClick = onShareVouchersClick
+                                    )
+                                }
+                            }
                         }
-                        item {
-                            ShareCard(
-                                onSharePaymentsClick = onSharePaymentsClick,
-                                onShareIncomesClick = onShareIncomesClick,
-                                onShareVouchersClick = onShareVouchersClick
-                            )
+                    },
+                    leftPane = {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                top = 4.dp,
+                                bottom = 28.dp,
+                                start = 16.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                SummaryCard(
+                                    totalIncomes = totalIncomes,
+                                    totalExpenses = totalExpenses,
+                                    onIncomeCardClick = onIncomeCardClick,
+                                )
+                            }
+                            item {
+                                VoucherSummaryCard(vouchers = vouchers, onClick = onVoucherCardClick)
+                            }
+                            item {
+                                ShareCard(
+                                    onSharePaymentsClick = onSharePaymentsClick,
+                                    onShareIncomesClick = onShareIncomesClick,
+                                    onShareVouchersClick = onShareVouchersClick
+                                )
+                            }
+                        }
+                    },
+                    rightPane = {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                top = 4.dp,
+                                bottom = 136.dp,
+                                end = 16.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            item {
+                                LastPaymentsCard(
+                                    payments = paymentsForMonth,
+                                    colors = categoryColors,
+                                    showAllPayments = showAllPayments,
+                                    onShowAllPaymentsClick = onShowAllPaymentsClick,
+                                    onPaymentClick = onPaymentClick,
+                                    onPaymentLongClick = onPaymentLongClick,
+                                )
+                            }
+                            if (!showAllPayments) {
+                                item {
+                                    CategoryExpensesCard(
+                                        paymentsByCategory = paymentsByCategory,
+                                        colors = categoryColors
+                                    )
+                                }
+                            }
                         }
                     }
-                }
+                )
             }
         }
-        BudgetingFABs(
-            onAddPaymentClick = onAddPaymentClick,
-            onAddIncomeClick = onAddIncomeClick,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(horizontal = 16.dp, vertical = 32.dp)
-        )
+
+        if (!showAnnualReport) {
+            BudgetingFABs(
+                onAddPaymentClick = onAddPaymentClick,
+                onAddIncomeClick = onAddIncomeClick,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
+            )
+        }
     }
 }
 
-@Preview(showBackground = true)
+@Preview(name = "Monthly Phone", showBackground = true)
+@Preview(name = "Monthly Foldable 4:3", showBackground = true, widthDp = 800, heightDp = 600)
 @Composable
 fun BudgetingScreenPreview() {
     val mockOutcomes = listOf(

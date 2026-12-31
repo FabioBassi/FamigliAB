@@ -2,6 +2,7 @@ package com.fabiobassi.famigliab.ui.features.budgeting
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import com.fabiobassi.famigliab.data.Category
 import com.fabiobassi.famigliab.data.Income
 import com.fabiobassi.famigliab.data.Person
@@ -9,8 +10,13 @@ import com.fabiobassi.famigliab.data.Payment
 import com.fabiobassi.famigliab.data.Voucher
 import com.fabiobassi.famigliab.file.CsvFileManager
 import com.fabiobassi.famigliab.file.CsvFileType
+import com.fabiobassi.famigliab.ui.features.budgeting.annual.PreviousYearTotals
+import com.fabiobassi.famigliab.wearsync.WearSyncEvent
+import com.fabiobassi.famigliab.wearsync.WearSyncEventBus
+import com.fabiobassi.famigliab.wearsync.WearSyncManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import java.util.Calendar
 import java.util.Date
 
@@ -37,8 +43,25 @@ class BudgetingViewModel(application: Application) : AndroidViewModel(applicatio
     private val _sabAnnualIncomes = MutableStateFlow<List<Double>>(List(12) { 0.0 })
     val sabAnnualIncomes: StateFlow<List<Double>> = _sabAnnualIncomes
 
+    private val _annualVouchersByMonth = MutableStateFlow<List<List<Voucher>>>(List(12) { emptyList() })
+    val annualVouchersByMonth: StateFlow<List<List<Voucher>>> = _annualVouchersByMonth
+
+    private val _previousYearTotals = MutableStateFlow<PreviousYearTotals?>(null)
+    val previousYearTotals: StateFlow<PreviousYearTotals?> = _previousYearTotals
+
     init {
         loadDataForMonth(_currentDate.value)
+        viewModelScope.launch {
+            WearSyncEventBus.events.collect { event ->
+                if (event == WearSyncEvent.BUDGETING) {
+                    if (_isAnnualReport.value) {
+                        loadDataForYear(_currentDate.value)
+                    } else {
+                        loadDataForMonth(_currentDate.value)
+                    }
+                }
+            }
+        }
     }
 
     private fun loadDataForMonth(date: Date) {
@@ -69,6 +92,8 @@ class BudgetingViewModel(application: Application) : AndroidViewModel(applicatio
 
         val allPayments = mutableListOf<Payment>()
         val allIncomes = mutableListOf<Income>()
+        val allVouchers = mutableListOf<Voucher>()
+        val vouchersPerMonth = MutableList<List<Voucher>>(12) { emptyList() }
         val fabIncomes = MutableList(12) { 0.0 }
         val sabIncomes = MutableList(12) { 0.0 }
 
@@ -77,17 +102,48 @@ class BudgetingViewModel(application: Application) : AndroidViewModel(applicatio
             val monthDate = calendar.time
             val monthPayments = csvFileManager.readData(CsvFileType.PAYMENTS, monthDate, Payment::fromCsvRow)
             val monthIncomes = csvFileManager.readData(CsvFileType.INCOMES, monthDate, Income::fromCsvRow)
-            
+            val monthVouchers = csvFileManager.readData(CsvFileType.VOUCHERS, monthDate, Voucher::fromCsvRow)
+
             allPayments.addAll(monthPayments)
             allIncomes.addAll(monthIncomes)
-            
+            allVouchers.addAll(monthVouchers)
+            vouchersPerMonth[month] = monthVouchers
+
             fabIncomes[month] = monthIncomes.filter { it.paidTo == Person.FAB }.sumOf { it.amount }
             sabIncomes[month] = monthIncomes.filter { it.paidTo == Person.SAB }.sumOf { it.amount }
         }
+
+        // Load previous year aggregates for Year-over-Year comparisons
+        val prevYear = year - 1
+        var prevFabIncome = 0.0
+        var prevSabIncome = 0.0
+        var prevFabExpenses = 0.0
+        var prevSabExpenses = 0.0
+        for (month in 0..11) {
+            calendar.set(prevYear, month, 1)
+            val prevMonthDate = calendar.time
+            val prevPayments = csvFileManager.readData(CsvFileType.PAYMENTS, prevMonthDate, Payment::fromCsvRow)
+            val prevIncomes = csvFileManager.readData(CsvFileType.INCOMES, prevMonthDate, Income::fromCsvRow)
+            prevFabExpenses += prevPayments.filter { it.paidBy == Person.FAB }.sumOf { it.amount }
+            prevSabExpenses += prevPayments.filter { it.paidBy == Person.SAB }.sumOf { it.amount }
+            prevFabIncome += prevIncomes.filter { it.paidTo == Person.FAB }.sumOf { it.amount }
+            prevSabIncome += prevIncomes.filter { it.paidTo == Person.SAB }.sumOf { it.amount }
+        }
+        val prevTotals = PreviousYearTotals(
+            year = prevYear,
+            fabIncome = prevFabIncome,
+            sabIncome = prevSabIncome,
+            fabExpenses = prevFabExpenses,
+            sabExpenses = prevSabExpenses
+        )
+
         _payments.value = allPayments
         _incomes.value = allIncomes
+        _vouchers.value = allVouchers
         _fabAnnualIncomes.value = fabIncomes
         _sabAnnualIncomes.value = sabIncomes
+        _annualVouchersByMonth.value = vouchersPerMonth
+        _previousYearTotals.value = if (prevTotals.hasData) prevTotals else null
     }
 
     fun toggleAnnualReport() {
@@ -111,7 +167,8 @@ class BudgetingViewModel(application: Application) : AndroidViewModel(applicatio
         val paymentCalendar = Calendar.getInstance().apply { time = date }
         val currentCalendar = Calendar.getInstance().apply { time = _currentDate.value }
 
-        if (paymentCalendar.get(Calendar.MONTH) == currentCalendar.get(Calendar.MONTH) &&
+        if (!_isAnnualReport.value &&
+            paymentCalendar.get(Calendar.MONTH) == currentCalendar.get(Calendar.MONTH) &&
             paymentCalendar.get(Calendar.YEAR) == currentCalendar.get(Calendar.YEAR)) {
             val updatedPayments = _payments.value + newPayment
             _payments.value = updatedPayments
@@ -121,8 +178,9 @@ class BudgetingViewModel(application: Application) : AndroidViewModel(applicatio
             val updatedOtherMonthPayments = otherMonthPayments + newPayment
             csvFileManager.writeData(CsvFileType.PAYMENTS, date, updatedOtherMonthPayments)
         }
-        
+
         if (_isAnnualReport.value) loadDataForYear(_currentDate.value)
+        WearSyncManager.pushSnapshotAsync(getApplication())
     }
 
     fun updatePayment(oldPayment: Payment, newPayment: Payment) {
@@ -155,6 +213,7 @@ class BudgetingViewModel(application: Application) : AndroidViewModel(applicatio
         } else {
             loadDataForMonth(_currentDate.value)
         }
+        WearSyncManager.pushSnapshotAsync(getApplication())
     }
 
     fun deletePayment(paymentId: String) {
@@ -162,6 +221,7 @@ class BudgetingViewModel(application: Application) : AndroidViewModel(applicatio
         _payments.value = updatedPayments
         csvFileManager.writeData(CsvFileType.PAYMENTS, _currentDate.value, updatedPayments)
         if (_isAnnualReport.value) loadDataForYear(_currentDate.value)
+        WearSyncManager.pushSnapshotAsync(getApplication())
     }
 
     fun addIncome(description: String, amount: Double, paidTo: Person) {
@@ -174,6 +234,7 @@ class BudgetingViewModel(application: Application) : AndroidViewModel(applicatio
         _incomes.value = updatedIncomes
         csvFileManager.writeData(CsvFileType.INCOMES, _currentDate.value, updatedIncomes)
         if (_isAnnualReport.value) loadDataForYear(_currentDate.value)
+        WearSyncManager.pushSnapshotAsync(getApplication())
     }
 
     fun deleteIncome(income: Income) {
@@ -181,6 +242,7 @@ class BudgetingViewModel(application: Application) : AndroidViewModel(applicatio
         _incomes.value = updatedIncomes
         csvFileManager.writeData(CsvFileType.INCOMES, _currentDate.value, updatedIncomes)
         if (_isAnnualReport.value) loadDataForYear(_currentDate.value)
+        WearSyncManager.pushSnapshotAsync(getApplication())
     }
 
     fun updateVouchers(fabVouchers: Int, sabVouchers: Int, fabVoucherValue: Double, sabVoucherValue: Double) {
@@ -203,6 +265,7 @@ class BudgetingViewModel(application: Application) : AndroidViewModel(applicatio
 
         _vouchers.value = updatedVouchers
         csvFileManager.writeData(CsvFileType.VOUCHERS, _currentDate.value, updatedVouchers)
+        WearSyncManager.pushSnapshotAsync(getApplication())
     }
 
     fun nextMonth() {

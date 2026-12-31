@@ -1,5 +1,6 @@
 package com.fabiobassi.famigliab.ui.features.miscellaneus.toyota_chr
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -8,6 +9,9 @@ import com.fabiobassi.famigliab.data.ChrUsage
 import com.fabiobassi.famigliab.data.populateFile
 import com.fabiobassi.famigliab.file.CsvFileManager
 import com.fabiobassi.famigliab.file.CsvFileType
+import com.fabiobassi.famigliab.wearsync.WearSyncEvent
+import com.fabiobassi.famigliab.wearsync.WearSyncEventBus
+import com.fabiobassi.famigliab.wearsync.WearSyncManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,7 +19,8 @@ import kotlinx.coroutines.launch
 import java.util.Date
 
 class ChrUsageViewModel(
-    private val csvFileManager: CsvFileManager
+    private val csvFileManager: CsvFileManager,
+    private val appContext: Context? = null,
 ) : ViewModel() {
 
     private val _entries = MutableStateFlow<List<ChrUsage>>(emptyList())
@@ -24,6 +29,13 @@ class ChrUsageViewModel(
     init {
         checkAndCreateFile()
         loadEntries()
+        viewModelScope.launch {
+            WearSyncEventBus.events.collect { event ->
+                if (event == WearSyncEvent.CHR_USAGE) {
+                    loadEntries()
+                }
+            }
+        }
     }
 
     private fun checkAndCreateFile() {
@@ -57,6 +69,7 @@ class ChrUsageViewModel(
                     date = Date(),
                     data = currentList
                 )
+                appContext?.let { WearSyncManager.pushSnapshotAsync(it) }
             }
         }
     }
@@ -71,7 +84,8 @@ class ChrUsageViewModel(
                 val application =
                     checkNotNull(extras[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY])
                 return ChrUsageViewModel(
-                    CsvFileManager(application.applicationContext)
+                    CsvFileManager(application.applicationContext),
+                    application.applicationContext,
                 ) as T
             }
         }

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FamigliAB</string>
+
+    <!-- Navigation & sections -->
+    <string name="budgeting">Bilancio</string>
+    <string name="poop_tracker">Contatore cacca</string>
+    <string name="chr_usage">Toyota C-HR</string>
+
+    <!-- Sync status -->
+    <string name="sync_connected">Telefono connesso</string>
+    <string name="sync_pending">%1$d in attesa</string>
+    <string name="sync_now">Sincronizza</string>
+    <string name="sync_syncing">Sincronizzo…</string>
+    <string name="sync_never">In attesa del telefono</string>
+    <string name="sync_updated_at">Aggiornato %1$s</string>
+    <string name="saved_synced">Salvato e sincronizzato</string>
+    <string name="saved_offline">Salvato in locale</string>
+    <string name="save_failed">Salvataggio fallito</string>
+
+    <!-- Budgeting -->
+    <string name="monthly_net">Netto mensile</string>
+    <string name="expenses">Spese</string>
+    <string name="month_payments">Pagamenti del mese</string>
+    <string name="no_payments_recorded">Nessun pagamento</string>
+    <string name="add_expense">Nuova spesa</string>
+    <string name="amount">Importo</string>
+    <string name="enter_amount">Inserisci importo</string>
+    <string name="description">Descrizione</string>
+    <string name="tap_to_type">Tocca per scrivere</string>
+    <string name="category">Categoria</string>
+    <string name="date">Data</string>
+    <string name="today">Oggi</string>
+    <string name="save">Salva</string>
+    <string name="done">Fatto</string>
+    <string name="cancel">Annulla</string>
+    <string name="keyboard_input">Tastiera</string>
+
+    <!-- Expense description quick suggestions -->
+    <string-array name="expense_suggestions">
+        <item>Spesa</item>
+        <item>Caffè</item>
+        <item>Benzina</item>
+        <item>Pranzo</item>
+        <item>Cena</item>
+        <item>Farmacia</item>
+    </string-array>
+
+    <!-- Categories -->
+    <string name="cat_abbigliamento">Abbigliamento</string>
+    <string name="cat_bollette">Bollette</string>
+    <string name="cat_casa">Casa</string>
+    <string name="cat_cibo">Cibo</string>
+    <string name="cat_macchina">Macchina</string>
+    <string name="cat_salute">Salute</string>
+    <string name="cat_sport">Sport</string>
+    <string name="cat_svago">Svago</string>
+    <string name="cat_regali">Regali</string>
+    <string name="cat_turismo">Turismo</string>
+    <string name="cat_ristorazione">Ristorazione</string>
+    <string name="cat_investimenti">Investimenti</string>
+    <string name="cat_varie">Varie</string>
+
+    <!-- Poop Tracker -->
+    <string name="poop_this_month">Questo mese</string>
+    <string name="poop_this_year">Quest\'anno</string>
+    <string name="poop_good_pct">%1$d%% buona</string>
+    <string name="poop_good">Buona</string>
+    <string name="poop_bad">Cattiva</string>
+    <string name="poop_recent">Ultime registrazioni</string>
+    <string name="poop_empty">Nessun dato</string>
+    <string name="add_poop">Registra</string>
+    <string name="add_poop_short">+ Cacca</string>
+    <string name="time">Orario</string>
+
+    <!-- Toyota C-HR -->
+    <string name="chr_latest_km">Km attuali</string>
+    <string name="chr_expected_km">Previsti</string>
+    <string name="chr_vs_plan">vs Piano</string>
+    <string name="chr_week_label">Sett. %1$d · %2$s</string>
+    <string name="chr_next_week">Prossima settimana</string>
+    <string name="chr_log_km">Registra km</string>
+    <string name="chr_enter_km">Inserisci km</string>
+    <string name="chr_no_data">Nessun dato km</string>
+</resources>
