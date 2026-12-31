@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AirlineSeatLegroomNormal
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -61,6 +62,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.createGraph
 import com.fabiobassi.famigliab.ui.components.FOLDABLE_WIDE_BREAKPOINT
 import com.fabiobassi.famigliab.ui.features.budgeting.BudgetingScreen
+import com.fabiobassi.famigliab.ui.features.calendar.PersonalCalendarScreen
 import com.fabiobassi.famigliab.ui.features.miscellaneus.MiscellaneousScreenContainer
 import com.fabiobassi.famigliab.ui.features.poop_tracker.PoopTrackerScreenContainer
 import com.fabiobassi.famigliab.ui.features.settings.SettingsScreen
@@ -98,6 +100,7 @@ class MainActivity : FragmentActivity() {
 sealed class NavItem(val titleResId: Int, val icon: ImageVector, val route: String) {
     object Settings : NavItem(R.string.settings, Icons.Default.Settings, "settings")
     object Budgeting : NavItem(R.string.budgeting, Icons.Default.Analytics, "budgeting")
+    object Calendar : NavItem(R.string.calendar_section_title, Icons.Default.CalendarMonth, "calendar")
     object PoopTracker : NavItem(R.string.poop_tracker, Icons.Default.AirlineSeatLegroomNormal, "poop_tracker")
     object Miscellaneous : NavItem(R.string.miscellaneous, Icons.Default.Apps, "miscellaneous")
 }
@@ -107,6 +110,7 @@ fun MainScreen(initialPageRoute: String? = null) {
     val items = listOf(
         NavItem.Settings,
         NavItem.Budgeting,
+        NavItem.Calendar,
         NavItem.PoopTracker,
         NavItem.Miscellaneous
     )
@@ -199,6 +203,7 @@ fun MainScreen(initialPageRoute: String? = null) {
                 when (items[page]) {
                     NavItem.Settings -> SettingsScreen(screenPadding)
                     NavItem.Budgeting -> BudgetingScreen(screenPadding)
+                    NavItem.Calendar -> PersonalCalendarScreen(screenPadding)
                     NavItem.PoopTracker -> PoopTrackerScreenContainer(screenPadding)
                     NavItem.Miscellaneous -> MiscellaneousScreenContainer(screenPadding)
                 }
@@ -220,12 +225,14 @@ private fun MainNavigationShell(
     val targetHeaderBase = when (selectedItem) {
         NavItem.Settings -> MaterialTheme.colorScheme.secondaryContainer
         NavItem.Budgeting -> MaterialTheme.colorScheme.primaryContainer
+        NavItem.Calendar -> MaterialTheme.colorScheme.tertiaryContainer
         NavItem.PoopTracker -> MaterialTheme.colorScheme.secondaryContainer
         NavItem.Miscellaneous -> MaterialTheme.colorScheme.primaryContainer
     }
     val targetHeaderAccent = when (selectedItem) {
         NavItem.Settings -> MaterialTheme.colorScheme.secondary
         NavItem.Budgeting -> MaterialTheme.colorScheme.primary
+        NavItem.Calendar -> MaterialTheme.colorScheme.tertiary
         NavItem.PoopTracker -> MaterialTheme.colorScheme.secondary
         NavItem.Miscellaneous -> MaterialTheme.colorScheme.primary
     }
@@ -315,10 +322,12 @@ fun PillNavigationItem(
     val selectedBgColor = when (item) {
         NavItem.Settings, NavItem.PoopTracker -> MaterialTheme.colorScheme.secondary
         NavItem.Budgeting, NavItem.Miscellaneous -> MaterialTheme.colorScheme.primary
+        NavItem.Calendar -> MaterialTheme.colorScheme.tertiary
     }
     val selectedContentColor = when (item) {
         NavItem.Settings, NavItem.PoopTracker -> MaterialTheme.colorScheme.onSecondary
         NavItem.Budgeting, NavItem.Miscellaneous -> MaterialTheme.colorScheme.onPrimary
+        NavItem.Calendar -> MaterialTheme.colorScheme.onTertiary
     }
 
     val unselectedBgColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
@@ -383,6 +392,7 @@ fun MainScreenPreview() {
     val items = listOf(
         NavItem.Settings,
         NavItem.Budgeting,
+        NavItem.Calendar,
         NavItem.PoopTracker,
         NavItem.Miscellaneous
     )

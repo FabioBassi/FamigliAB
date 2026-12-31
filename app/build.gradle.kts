@@ -67,8 +67,9 @@ dependencies {
     // Security Crypto
     implementation(libs.androidx.security.crypto)
     
-    // Biometric
+    // Biometric & Fragment (modern FragmentActivity for 32-bit ActivityResultRegistry requestCodes)
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.fragment.ktx)
 
     // Kotlinx Serialization
     implementation(libs.kotlinx.serialization.json)
